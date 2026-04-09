@@ -20,7 +20,7 @@ import { MapPin, ArrowRight, Info, Sparkles, Navigation, LogOut, ShieldCheck, Ch
 import { useToast } from '@/hooks/use-toast';
 import { useUser, useFirestore, useMemoFirebase, useDoc, useAuth } from '@/firebase';
 import { doc, getDocs, collection, query, where } from 'firebase/firestore';
-import { updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { FirebaseClientProvider } from '@/firebase/client-provider';
 
 function MetroPulseApp() {
@@ -165,10 +165,14 @@ function MetroPulseApp() {
   const handleFollowRecommendation = () => {
     if (user && userDocRef) {
       const newPoints = (userProfile?.currentPoints || 0) + 50;
-      updateDocumentNonBlocking(userDocRef, {
+      // Use setDocumentNonBlocking with merge: true to handle new users correctly
+      setDocumentNonBlocking(userDocRef, {
+        id: user.uid,
+        email: user.email || 'anonymous@metropulse.az',
         currentPoints: newPoints,
+        role: userProfile?.role || 'user',
         lastUpdated: new Date().toISOString()
-      });
+      }, { merge: true });
       
       toast({
         title: "Təşəkkür edirik!",
