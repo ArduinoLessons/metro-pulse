@@ -15,14 +15,13 @@ import { optimizedAlternativeRouteSuggestion, type OptimizedAlternativeRouteSugg
 import type { PriorityLevel, SpecialCategory } from '@/app/lib/metro-data';
 import { calculateSCI, getComfortLevel } from '@/app/lib/metro-utils';
 import { Card, CardContent } from '@/components/ui/card';
-import { MapPin, ArrowRight, Info, Sparkles, Navigation, ShieldCheck, ChevronLeft, WifiOff, Cpu, RefreshCw } from 'lucide-react';
+import { ArrowRight, Info, Sparkles, Navigation, ShieldCheck, ChevronLeft, WifiOff, Cpu, RefreshCw, MapPin } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useFirestore, useMemoFirebase, useDoc } from '@/firebase';
 import { doc, getDocs, collection, query, where } from 'firebase/firestore';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { FirebaseClientProvider } from '@/firebase/client-provider';
 
-// Auth olmadığı üçün sabit bir Demo User ID istifadə edirik
 const DEMO_USER_ID = "hackathon_guest_user";
 
 function MetroPulseApp() {
@@ -31,30 +30,19 @@ function MetroPulseApp() {
   
   const [activeTab, setActiveTab] = useState<'map' | 'plan' | 'rewards' | 'offline' | 'admin'>('plan');
   const [loading, setLoading] = useState(false);
-  const [showAdminOverride, setShowAdminOverride] = useState(false);
 
-  // State for guidance data
   const [guidance, setGuidance] = useState<RealtimeCrowdGuidanceOutput | null>(null);
   const [alternatives, setAlternatives] = useState<OptimizedAlternativeRouteSuggestionOutput | null>(null);
   const [offlinePred, setOfflinePred] = useState<OfflineCongestionPredictionOutput | null>(null);
   const [sciScore, setSciScore] = useState<number | null>(null);
-
-  // User input state
   const [route, setRoute] = useState<{from: string, to: string, priority: PriorityLevel, category: SpecialCategory} | null>(null);
 
-  // User Profile from Firestore (Demo ID ilə)
   const userDocRef = useMemoFirebase(() => doc(db, 'users', DEMO_USER_ID), [db]);
   const { data: userProfile, isLoading: isProfileLoading } = useDoc(userDocRef);
 
-  // URL hash listener for admin override
   useEffect(() => {
     const handleHashChange = () => {
-      if (window.location.hash === '#admin') {
-        setShowAdminOverride(true);
-        setActiveTab('admin');
-      } else {
-        setShowAdminOverride(false);
-      }
+      if (window.location.hash === '#admin') setActiveTab('admin');
     };
     handleHashChange();
     window.addEventListener('hashchange', handleHashChange);
@@ -66,7 +54,6 @@ function MetroPulseApp() {
     setRoute({ from, to, priority, category });
 
     try {
-      // 1. Get Congestion from Firestore
       let adminCongestion = "medium";
       try {
         const schedulesRef = collection(db, 'schedules');
@@ -75,9 +62,7 @@ function MetroPulseApp() {
         if (!querySnapshot.empty) {
           adminCongestion = querySnapshot.docs[0].data().manualCongestionLevel;
         }
-      } catch (e) {
-        console.warn("Firestore schedule query failed");
-      }
+      } catch (e) {}
 
       const mockActiveUsers = adminCongestion === 'high' ? 50 : adminCongestion === 'low' ? 5 : 20;
       const mockWaitTime = Math.floor(Math.random() * 5) + 2;
@@ -86,18 +71,18 @@ function MetroPulseApp() {
       const score = calculateSCI(mockActiveUsers, mockWaitTime, mockOverlap);
       setSciScore(score);
 
-      // 2. Call AI with fallback
-      let guidanceResult: RealtimeCrowdGuidanceOutput;
-      let alternativeResult: OptimizedAlternativeRouteSuggestionOutput;
-      let offlineResult: OfflineCongestionPredictionOutput;
+      // Simulate Baku alternating trains: current is Green, next is Red
+      const currentLine = "Dərnəgül"; 
 
+      let guidanceResult: RealtimeCrowdGuidanceOutput;
       try {
         const [g, a, o] = await Promise.all([
           realtimeCrowdGuidance({
             currentStation: from,
             destinationStation: to,
-            currentTrainCrowding: adminCongestion === 'high' ? "Yüksək sıxlıq" : "Normal şərait",
-            currentWagonCrowding: category !== 'none' ? `Kateqoriya: ${category}` : "Vaqon 2: Orta, Vaqon 4: Boş",
+            currentTrainCrowding: adminCongestion === 'high' ? "Çox sıx" : "Orta dərəcəli",
+            currentWagonCrowding: "Vaqon 1: Tam dolu, Vaqon 3: Boş",
+            incomingTrainLine: currentLine as any,
             priorityLevel: priority,
             timeOfDay: new Date().getHours() + ":00"
           }),
@@ -115,36 +100,29 @@ function MetroPulseApp() {
           })
         ]);
         guidanceResult = g;
-        alternativeResult = a;
-        offlineResult = o;
+        setAlternatives(a);
+        setOfflinePred(o);
       } catch (aiError) {
+        // Fallback Logic for Baku specific alternating train pitch
+        const shouldWait = adminCongestion === 'high' && (priority === 'flexible' || priority === 'normal');
         guidanceResult = {
-          recommendation: adminCongestion === 'high' ? 'Wait for the next train' : 'Board this train',
-          wagonSuggestion: category !== 'none' ? `Xüsusi kateqoriya (${category}) üçün 1-ci vaqon tövsiyə edilir.` : "3-cü vaqon (orta hissə) daha boşdur.",
-          reasoning: "Mövcud sıxlıq analizləri və sizin seçdiyiniz prioritetlər əsasında ən optimal variant budur.",
-          predictedCrowdingNextTrain: "Növbəti qatar 25% daha az sıx olacaq."
+          recommendation: shouldWait ? 'Wait for the next train' : 'Board this train',
+          wagonSuggestion: "Vaqon 4 (orta hissə) daha rahatdır.",
+          reasoning: shouldWait 
+            ? `Hazırkı ${currentLine} qatarı çox sıxdır. 2 dəqiqə sonra gələn İçərişəhər qatarı 35% daha boş olacaq.`
+            : `Bu qatar sizin üçün optimaldır. Kateqoriyanıza uyğun olaraq 1-ci vaqonu tövsiyə edirik.`,
+          predictedCrowdingNextTrain: "Növbəti qatar (İçərişəhər xətti): 15% doluluq.",
+          sciBoost: shouldWait ? 28 : 0
         };
-        alternativeResult = {
-          suggestions: [
-            { type: 'time', suggestedTime: '5 dəqiqə sonra', congestionImpact: 'Sıxlıq 30% azalacaq', timeImpact: '+5 dəq', reasoning: 'Pik saatın sonuna yaxınlaşdığı üçün.' }
-          ],
-          overallExplanation: "Alternativ yollar və zaman dilimləri sizin rahatlığınızı artırmaq üçün hesablanmışdır."
-        };
-        offlineResult = {
-          congestionLevel: adminCongestion as any,
-          confidenceScore: "Yüksək (Demo)",
-          explanation: "Tarixi məlumatlara əsaslanan proqnoz."
-        };
+        setAlternatives({ suggestions: [], overallExplanation: "Alternativlər hesablandı." });
+        setOfflinePred({ congestionLevel: 'medium', confidenceScore: 'High', explanation: 'Historical data used.' });
       }
 
       setGuidance(guidanceResult);
-      setAlternatives(alternativeResult);
-      setOfflinePred(offlineResult);
       setActiveTab('map');
-      
-      toast({ title: "Analiz Hazırdır", description: "AI mühərriki ən optimal yolu hesabladı." });
+      toast({ title: "Analiz Hazırdır", description: "Baku AI mühərriki ən rahat yolu tapdı." });
     } catch (error) {
-      toast({ title: "Sistem Xətası", description: "Yenidən yoxlayın.", variant: "destructive" });
+      toast({ title: "Sistem Xətası", variant: "destructive" });
     } finally {
       setLoading(false);
     }
@@ -155,39 +133,20 @@ function MetroPulseApp() {
       const newPoints = (userProfile?.currentPoints || 0) + 50;
       setDocumentNonBlocking(userDocRef, {
         id: DEMO_USER_ID,
-        email: 'demo@metropulse.az',
         currentPoints: newPoints,
-        role: 'user',
         lastUpdated: new Date().toISOString()
       }, { merge: true });
-      
-      toast({ title: "Təşəkkür edirik!", description: "+50 xal qazandınız." });
-    }
-  };
-
-  const handleResetDemo = () => {
-    if (userDocRef) {
-      setDocumentNonBlocking(userDocRef, {
-        id: DEMO_USER_ID,
-        email: 'demo@metropulse.az',
-        currentPoints: 0,
-        role: 'user',
-        lastUpdated: new Date().toISOString()
-      }, { merge: true });
-      toast({ title: "Demo Sıfırlandı", description: "Bütün xallar silindi." });
+      toast({ title: "Təşəkkür edirik!", description: "+50 XP qazandınız." });
     }
   };
 
   if (isProfileLoading) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-slate-950">
-        <div className="relative">
-          <div className="w-24 h-24 border-4 border-primary/20 border-t-primary rounded-full animate-spin" />
-          <div className="absolute inset-0 flex items-center justify-center">
-             <Cpu className="w-8 h-8 text-primary animate-pulse" />
-          </div>
+        <div className="w-24 h-24 border-4 border-primary/20 border-t-primary rounded-full animate-spin flex items-center justify-center">
+          <Cpu className="w-8 h-8 text-primary animate-pulse" />
         </div>
-        <p className="mt-8 text-[10px] font-black text-white/40 uppercase tracking-[0.5em] animate-pulse">Loading Systems...</p>
+        <p className="mt-8 text-[10px] font-black text-white/40 uppercase tracking-[0.5em] animate-pulse">Loading MetroPulse AI...</p>
       </div>
     );
   }
@@ -199,31 +158,13 @@ function MetroPulseApp() {
       <div className="space-y-6 pb-20">
         <div className="flex justify-between items-center">
           {activeTab !== 'plan' && (
-            <button 
-              onClick={() => setActiveTab('plan')}
-              className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-slate-400 hover:text-primary transition-colors"
-            >
-              <ChevronLeft className="w-3.5 h-3.5" /> Geri Qayıt
+            <button onClick={() => setActiveTab('plan')} className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-slate-400">
+              <ChevronLeft className="w-3.5 h-3.5" /> Geri
             </button>
           )}
-          <div className="flex items-center gap-4 ml-auto">
-            <button 
-              onClick={() => setActiveTab('admin')}
-              className={cn(
-                "flex items-center gap-2 text-[10px] font-black uppercase tracking-widest transition-all px-3 py-1 rounded-full",
-                activeTab === 'admin' ? "bg-primary text-white" : "text-slate-400 hover:bg-slate-100"
-              )}
-            >
-              <ShieldCheck className="w-3.5 h-3.5" /> Admin
-            </button>
-            <button 
-              onClick={handleResetDemo}
-              className="text-[10px] font-black text-slate-400 uppercase tracking-widest hover:text-primary transition-colors flex items-center gap-1"
-              title="Reset Demo Data"
-            >
-              <RefreshCw className="w-3 h-3" /> Sıfırla
-            </button>
-          </div>
+          <button onClick={() => setActiveTab('admin')} className="text-[10px] font-black uppercase tracking-widest text-slate-400 flex items-center gap-2">
+            <ShieldCheck className="w-3.5 h-3.5" /> Admin
+          </button>
         </div>
 
         {activeTab === 'plan' && <RoutePlanner onPlan={handlePlanRoute} isLoading={loading} />}
@@ -231,119 +172,60 @@ function MetroPulseApp() {
         {activeTab === 'map' && (
           <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
             {route && (
-              <Card className="border-none shadow-2xl bg-white rounded-[2rem] overflow-hidden">
+              <Card className="border-none shadow-2xl bg-white rounded-[2rem]">
                 <CardContent className="p-6 flex items-center gap-5">
-                  <div className="p-4 bg-primary/10 rounded-2xl shadow-inner">
-                    <Navigation className="w-6 h-6 text-primary rotate-45" />
+                  <div className="p-4 bg-primary/10 rounded-2xl">
+                    <Navigation className="w-6 h-6 text-primary" />
                   </div>
-                  <div className="flex-1 space-y-1">
-                    <div className="flex items-center gap-3">
-                      <span className="font-headline font-black text-slate-800 text-lg tracking-tight">{route.from}</span>
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2 font-headline font-black text-slate-800">
+                      <span>{route.from}</span>
                       <ArrowRight className="w-4 h-4 text-slate-300" />
-                      <span className="font-headline font-black text-slate-800 text-lg tracking-tight">{route.to}</span>
+                      <span>{route.to}</span>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <div className="px-2 py-0.5 bg-slate-100 rounded-md">
-                        <span className="text-[9px] font-black text-slate-500 uppercase tracking-tighter">
-                          {route.category !== 'none' ? route.category : 'Standard'}
-                        </span>
-                      </div>
-                      {comfort && (
-                        <div className={cn("px-2 py-0.5 rounded-md", comfort.bg)}>
-                          <span className={cn("text-[9px] font-black uppercase tracking-tighter", comfort.color)}>
-                            {comfort.label} ({Math.round(sciScore!)}%)
-                          </span>
-                        </div>
-                      )}
-                    </div>
+                    {comfort && (
+                      <span className={cn("text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-md mt-1 inline-block", comfort.bg, comfort.color)}>
+                        {comfort.label} ({Math.round(sciScore!)}%)
+                      </span>
+                    )}
                   </div>
                 </CardContent>
               </Card>
             )}
 
-            {guidance ? (
-              <LiveGuidance guidance={guidance} onFollow={handleFollowRecommendation} />
-            ) : (
-              <div className="py-20 text-center space-y-6">
-                <div className="w-24 h-24 bg-slate-100 rounded-[2.5rem] flex items-center justify-center mx-auto shadow-inner">
-                  <Info className="w-10 h-10 text-slate-300" />
-                </div>
-                <div className="space-y-2 px-10">
-                  <h3 className="font-headline font-black text-slate-800 text-xl tracking-tight">AI Analiz Gözlənilir</h3>
-                  <p className="text-sm text-slate-500 font-medium leading-relaxed">Səyahət planınızı daxil edin və süni intellekt sizə ən rahat yolu göstərsin.</p>
-                </div>
-                <Button 
-                  onClick={() => setActiveTab('plan')}
-                  className="bg-primary text-white px-8 py-6 rounded-2xl font-black uppercase tracking-widest text-xs shadow-xl shadow-primary/20"
-                >
-                  Yolunu Planla
-                </Button>
-              </div>
-            )}
+            {guidance ? <LiveGuidance guidance={guidance} onFollow={handleFollowRecommendation} /> : null}
 
             {alternatives && alternatives.suggestions.length > 0 && (
-              <div className="space-y-5 pt-4">
-                <div className="flex items-center gap-3 px-1">
-                  <Sparkles className="w-5 h-5 text-accent animate-pulse" />
-                  <h3 className="font-headline font-black text-2xl text-slate-900 tracking-tight italic uppercase">Alternativ.Engine</h3>
-                </div>
-                <div className="space-y-4">
-                  {alternatives.suggestions.map((s, idx) => (
-                    <Card key={idx} className="border-none shadow-xl bg-white rounded-[2rem] group hover:translate-x-1 transition-all duration-300 cursor-pointer overflow-hidden">
-                      <CardContent className="p-6 flex gap-5">
-                        <div className="bg-slate-50 p-4 rounded-2xl shadow-inner group-hover:bg-primary/5 transition-colors">
-                          {s.type === 'route' ? <MapPin className="w-6 h-6 text-slate-400 group-hover:text-primary transition-colors" /> : <Navigation className="w-6 h-6 text-slate-400 group-hover:text-primary transition-colors" />}
-                        </div>
-                        <div className="flex-1 space-y-2">
-                          <div className="flex items-center justify-between">
-                            <span className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">
-                              {s.type === 'route' ? 'Dinamik Marşrut' : 'Zaman Sürüşməsi'}
-                            </span>
-                            <div className="bg-emerald-50 px-2 py-0.5 rounded-md">
-                              <span className="text-[10px] font-black text-emerald-600 uppercase tracking-tighter">
-                                {s.timeImpact}
-                              </span>
-                            </div>
-                          </div>
-                          <p className="text-base font-bold text-slate-800 leading-snug">
-                            {s.type === 'route' ? (s as any).description : `Optimal: ${(s as any).suggestedTime}`}
-                          </p>
-                          <p className="text-xs text-slate-500 font-medium italic">
-                            {s.congestionImpact}
-                          </p>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  ))}
-                </div>
+              <div className="space-y-4">
+                <h3 className="font-headline font-black text-xl text-slate-900 tracking-tight italic uppercase px-1">Alternativlər</h3>
+                {alternatives.suggestions.map((s, idx) => (
+                  <Card key={idx} className="border-none shadow-xl bg-white rounded-[2rem] overflow-hidden">
+                    <CardContent className="p-6 flex gap-4">
+                      <div className="bg-slate-50 p-3 rounded-2xl">
+                        {s.type === 'route' ? <MapPin className="w-5 h-5 text-primary" /> : <RefreshCw className="w-5 h-5 text-primary" />}
+                      </div>
+                      <div className="flex-1">
+                        <span className="text-[9px] font-black text-primary uppercase tracking-widest">{s.type === 'route' ? 'Marşrut' : 'Zaman'}</span>
+                        <p className="text-sm font-bold text-slate-800">{s.type === 'route' ? (s as any).description : `Tövsiyə: ${(s as any).suggestedTime}`}</p>
+                        <p className="text-[10px] text-slate-400 font-medium italic mt-1">{s.congestionImpact}</p>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
               </div>
             )}
           </div>
         )}
 
         {activeTab === 'rewards' && <GamificationHub points={userProfile?.currentPoints || 0} streak={userProfile?.currentStreak || 0} />}
-
-        {activeTab === 'offline' && (
-          <div className="animate-in fade-in slide-in-from-bottom-4 duration-700">
-            {offlinePred ? (
-              <OfflineCard prediction={offlinePred} />
-            ) : (
-              <div className="text-center py-24 space-y-8">
-                <div className="w-24 h-24 bg-slate-900 rounded-[2.5rem] flex items-center justify-center mx-auto shadow-2xl animate-float">
-                  <WifiOff className="w-10 h-10 text-white" />
-                </div>
-                <div className="space-y-3 px-10">
-                  <h3 className="font-headline font-black text-slate-900 text-2xl tracking-tight uppercase italic">Offline.Cache</h3>
-                  <p className="text-slate-500 text-sm font-medium leading-relaxed">İnternet kəsildikdə istifadə etmək üçün marşrutlar əvvəlcədən keşlənməlidir.</p>
-                </div>
-                <Button 
-                  onClick={() => setActiveTab('plan')}
-                  className="bg-slate-900 text-white px-8 py-6 rounded-2xl font-black uppercase tracking-widest text-xs"
-                >
-                  Marşrut Qur
-                </Button>
-              </div>
-            )}
+        {activeTab === 'offline' && offlinePred && <OfflineCard prediction={offlinePred} />}
+        {activeTab === 'offline' && !offlinePred && (
+          <div className="text-center py-24 space-y-8">
+            <div className="w-24 h-24 bg-slate-900 rounded-[2.5rem] flex items-center justify-center mx-auto animate-float">
+              <WifiOff className="w-10 h-10 text-white" />
+            </div>
+            <h3 className="font-headline font-black text-slate-900 text-2xl tracking-tight uppercase italic">Offline.Cache</h3>
+            <Button onClick={() => setActiveTab('plan')} className="bg-slate-900 text-white px-8 py-6 rounded-2xl font-black uppercase">Planla</Button>
           </div>
         )}
       </div>

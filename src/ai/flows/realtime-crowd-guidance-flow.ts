@@ -17,6 +17,7 @@ const RealtimeCrowdGuidanceInputSchema = z.object({
   destinationStation: z.string().describe('The user\'s destination metro station.'),
   currentTrainCrowding: z.string().describe('A descriptive string of the overall crowding level of the incoming train (e.g., "very crowded", "moderately crowded", "empty").'),
   currentWagonCrowding: z.string().describe('A descriptive string of the crowding levels for each wagon of the incoming train (e.g., "wagon 1: crowded, wagon 2: empty, wagon 3: moderately crowded").'),
+  incomingTrainLine: z.enum(['İçərişəhər', 'Dərnəgül']).describe('The destination/line of the incoming train.'),
   priorityLevel: z.enum(['urgent', 'normal', 'flexible']).describe('The user\'s travel priority level.'),
   timeOfDay: z.string().describe('The current time of day or general period (e.g., "peak hour", "off-peak", "mid-morning").'),
 });
@@ -24,9 +25,10 @@ export type RealtimeCrowdGuidanceInput = z.infer<typeof RealtimeCrowdGuidanceInp
 
 const RealtimeCrowdGuidanceOutputSchema = z.object({
   recommendation: z.enum(['Board this train', 'Wait for the next train']).describe('The primary recommendation for the user.'),
-  wagonSuggestion: z.string().optional().describe('Specific wagon to choose if boarding is recommended, along with reasoning (e.g., "Choose wagon 3, which is currently empty and will become less crowded at the next stop.").'),
+  wagonSuggestion: z.string().optional().describe('Specific wagon to choose if boarding is recommended, along with reasoning.'),
   reasoning: z.string().describe('A detailed explanation for the given recommendation.'),
-  predictedCrowdingNextTrain: z.string().optional().describe('Predicted crowding for the next train, if waiting is recommended.'),
+  predictedCrowdingNextTrain: z.string().optional().describe('Predicted crowding for the next train (which will be the other line), if waiting is recommended.'),
+  sciBoost: z.number().optional().describe('The predicted percentage boost in Comfort Index (SCI) if the user waits.'),
 });
 export type RealtimeCrowdGuidanceOutput = z.infer<typeof RealtimeCrowdGuidanceOutputSchema>;
 
@@ -38,23 +40,24 @@ const prompt = ai.definePrompt({
   name: 'realtimeCrowdGuidancePrompt',
   input: { schema: RealtimeCrowdGuidanceInputSchema },
   output: { schema: RealtimeCrowdGuidanceOutputSchema },
-  prompt: `You are an intelligent metro guidance system. Your goal is to provide personalized, real-time recommendations to metro passengers to help them avoid crowded areas and optimize their comfort during their journey. You will act as a helpful assistant that understands crowding dynamics and passenger flow.
+  prompt: `You are an intelligent metro guidance system for Baku Metro. 
+In Baku, trains alternate: one goes to 'İçərişəhər', the next goes to 'Dərnəgül'.
+Between 'Həzi Aslanov' and '28 May', both lines share the same tracks.
 
-Here is the current context:
-- User's current station: {{{currentStation}}}
-- User's destination station: {{{destinationStation}}}
-- Current train crowding: {{{currentTrainCrowding}}}
-- Current wagon crowding (details): {{{currentWagonCrowding}}}
-- User's priority level: {{{priorityLevel}}}
-- Time of day: {{{timeOfDay}}}
+Current Context:
+- Current Station: {{{currentStation}}}
+- Destination: {{{destinationStation}}}
+- Incoming Train: {{{incomingTrainLine}}} line, crowding is {{{currentTrainCrowding}}}
+- Priority: {{{priorityLevel}}}
 
-Based on this information, provide a recommendation on whether the user should 'Board this train' or 'Wait for the next train'.
+Your Logic:
+1. If the user's destination is '28 May' or a station before it, they can take EITHER train.
+2. If the current train ({{{incomingTrainLine}}}) is crowded and the user is 'flexible' or 'normal', suggest 'Wait for the next train'.
+3. Explain that the next train (the opposite line) is historically or currently predicted to be less crowded.
+4. If boarding, suggest a specific wagon.
+5. Provide a 'sciBoost' percentage (e.g., 25) if waiting is recommended.
 
-If you recommend boarding, also suggest the specific wagon that will be least crowded or will become less crowded along the user's route, explaining your choice.
-If you recommend waiting, explain why and provide a prediction about the crowding level of the next train.
-
-Always provide a clear reasoning for your recommendation. Consider the user's priority level; for 'urgent' prioritize speed, for 'flexible' prioritize comfort and avoiding crowds even if it means waiting longer.
-`,
+Output must be JSON matching RealtimeCrowdGuidanceOutputSchema.`,
 });
 
 const realtimeCrowdGuidanceFlow = ai.defineFlow(
