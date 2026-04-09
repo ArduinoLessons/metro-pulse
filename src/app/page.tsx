@@ -7,7 +7,6 @@ import { LiveGuidance } from '@/components/metro/LiveGuidance';
 import { OfflineCard } from '@/components/metro/OfflineCard';
 import { GamificationHub } from '@/components/metro/GamificationHub';
 import { AdminPanel } from '@/components/metro/AdminPanel';
-import { AuthScreen } from '@/components/auth/AuthScreen';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { realtimeCrowdGuidance, type RealtimeCrowdGuidanceOutput } from '@/ai/flows/realtime-crowd-guidance-flow';
@@ -16,18 +15,19 @@ import { optimizedAlternativeRouteSuggestion, type OptimizedAlternativeRouteSugg
 import type { PriorityLevel, SpecialCategory } from '@/app/lib/metro-data';
 import { calculateSCI, getComfortLevel } from '@/app/lib/metro-utils';
 import { Card, CardContent } from '@/components/ui/card';
-import { MapPin, ArrowRight, Info, Sparkles, Navigation, LogOut, ShieldCheck, ChevronLeft, WifiOff, Cpu } from 'lucide-react';
+import { MapPin, ArrowRight, Info, Sparkles, Navigation, ShieldCheck, ChevronLeft, WifiOff, Cpu, RefreshCw } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { useUser, useFirestore, useMemoFirebase, useDoc, useAuth } from '@/firebase';
+import { useFirestore, useMemoFirebase, useDoc } from '@/firebase';
 import { doc, getDocs, collection, query, where } from 'firebase/firestore';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { FirebaseClientProvider } from '@/firebase/client-provider';
 
+// Auth olmadığı üçün sabit bir Demo User ID istifadə edirik
+const DEMO_USER_ID = "hackathon_guest_user";
+
 function MetroPulseApp() {
   const { toast } = useToast();
-  const { user, isUserLoading } = useUser();
   const db = useFirestore();
-  const auth = useAuth();
   
   const [activeTab, setActiveTab] = useState<'map' | 'plan' | 'rewards' | 'offline' | 'admin'>('plan');
   const [loading, setLoading] = useState(false);
@@ -42,9 +42,9 @@ function MetroPulseApp() {
   // User input state
   const [route, setRoute] = useState<{from: string, to: string, priority: PriorityLevel, category: SpecialCategory} | null>(null);
 
-  // User Profile from Firestore
-  const userDocRef = useMemoFirebase(() => user ? doc(db, 'users', user.uid) : null, [db, user]);
-  const { data: userProfile } = useDoc(userDocRef);
+  // User Profile from Firestore (Demo ID ilə)
+  const userDocRef = useMemoFirebase(() => doc(db, 'users', DEMO_USER_ID), [db]);
+  const { data: userProfile, isLoading: isProfileLoading } = useDoc(userDocRef);
 
   // URL hash listener for admin override
   useEffect(() => {
@@ -66,7 +66,7 @@ function MetroPulseApp() {
     setRoute({ from, to, priority, category });
 
     try {
-      // 1. Get Congestion from Firestore (or fallback)
+      // 1. Get Congestion from Firestore
       let adminCongestion = "medium";
       try {
         const schedulesRef = collection(db, 'schedules');
@@ -76,7 +76,7 @@ function MetroPulseApp() {
           adminCongestion = querySnapshot.docs[0].data().manualCongestionLevel;
         }
       } catch (e) {
-        console.warn("Firestore schedule query failed, using default 'medium'");
+        console.warn("Firestore schedule query failed");
       }
 
       const mockActiveUsers = adminCongestion === 'high' ? 50 : adminCongestion === 'low' ? 5 : 20;
@@ -86,7 +86,7 @@ function MetroPulseApp() {
       const score = calculateSCI(mockActiveUsers, mockWaitTime, mockOverlap);
       setSciScore(score);
 
-      // 2. Call AI with fallback for Demo/Hackathon safety
+      // 2. Call AI with fallback
       let guidanceResult: RealtimeCrowdGuidanceOutput;
       let alternativeResult: OptimizedAlternativeRouteSuggestionOutput;
       let offlineResult: OfflineCongestionPredictionOutput;
@@ -118,8 +118,6 @@ function MetroPulseApp() {
         alternativeResult = a;
         offlineResult = o;
       } catch (aiError) {
-        console.warn("AI Flow failed, using demo fallback data", aiError);
-        // Pitch Demo Fallback
         guidanceResult = {
           recommendation: adminCongestion === 'high' ? 'Wait for the next train' : 'Board this train',
           wagonSuggestion: category !== 'none' ? `Xüsusi kateqoriya (${category}) üçün 1-ci vaqon tövsiyə edilir.` : "3-cü vaqon (orta hissə) daha boşdur.",
@@ -142,48 +140,45 @@ function MetroPulseApp() {
       setGuidance(guidanceResult);
       setAlternatives(alternativeResult);
       setOfflinePred(offlineResult);
-
       setActiveTab('map');
       
-      toast({
-        title: "Analiz Hazırdır",
-        description: "AI mühərriki ən optimal yolu hesabladı.",
-      });
-
+      toast({ title: "Analiz Hazırdır", description: "AI mühərriki ən optimal yolu hesabladı." });
     } catch (error) {
-      console.error("Critical handlePlanRoute error:", error);
-      toast({
-        title: "Sistem Xətası",
-        description: "Məlumatlar yüklənə bilmədi. Yenidən yoxlayın.",
-        variant: "destructive"
-      });
+      toast({ title: "Sistem Xətası", description: "Yenidən yoxlayın.", variant: "destructive" });
     } finally {
       setLoading(false);
     }
   };
 
   const handleFollowRecommendation = () => {
-    if (user && userDocRef) {
+    if (userDocRef) {
       const newPoints = (userProfile?.currentPoints || 0) + 50;
-      // Use setDocumentNonBlocking with merge: true to handle new users correctly
       setDocumentNonBlocking(userDocRef, {
-        id: user.uid,
-        email: user.email || 'anonymous@metropulse.az',
+        id: DEMO_USER_ID,
+        email: 'demo@metropulse.az',
         currentPoints: newPoints,
-        role: userProfile?.role || 'user',
+        role: 'user',
         lastUpdated: new Date().toISOString()
       }, { merge: true });
       
-      toast({
-        title: "Təşəkkür edirik!",
-        description: "Tövsiyəyə əməl etdiyiniz üçün +50 xal qazandınız.",
-      });
+      toast({ title: "Təşəkkür edirik!", description: "+50 xal qazandınız." });
     }
   };
 
-  const isAdmin = userProfile?.role === 'admin' || user?.email === 'admin@metropulse.az' || showAdminOverride;
+  const handleResetDemo = () => {
+    if (userDocRef) {
+      setDocumentNonBlocking(userDocRef, {
+        id: DEMO_USER_ID,
+        email: 'demo@metropulse.az',
+        currentPoints: 0,
+        role: 'user',
+        lastUpdated: new Date().toISOString()
+      }, { merge: true });
+      toast({ title: "Demo Sıfırlandı", description: "Bütün xallar silindi." });
+    }
+  };
 
-  if (isUserLoading) {
+  if (isProfileLoading) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-slate-950">
         <div className="relative">
@@ -192,13 +187,9 @@ function MetroPulseApp() {
              <Cpu className="w-8 h-8 text-primary animate-pulse" />
           </div>
         </div>
-        <p className="mt-8 text-[10px] font-black text-white/40 uppercase tracking-[0.5em] animate-pulse">Initializing Systems...</p>
+        <p className="mt-8 text-[10px] font-black text-white/40 uppercase tracking-[0.5em] animate-pulse">Loading Systems...</p>
       </div>
     );
-  }
-
-  if (!user && !showAdminOverride) {
-    return <AuthScreen />;
   }
 
   const comfort = sciScore !== null ? getComfortLevel(sciScore) : null;
@@ -216,31 +207,27 @@ function MetroPulseApp() {
             </button>
           )}
           <div className="flex items-center gap-4 ml-auto">
-            {isAdmin && (
-              <button 
-                onClick={() => setActiveTab('admin')}
-                className={`flex items-center gap-2 text-[10px] font-black uppercase tracking-widest transition-all px-3 py-1 rounded-full ${activeTab === 'admin' ? 'bg-primary text-white' : 'text-slate-400 hover:bg-slate-100'}`}
-              >
-                <ShieldCheck className="w-3.5 h-3.5" /> Admin
-              </button>
-            )}
             <button 
-              onClick={() => auth.signOut()}
-              className="text-[10px] font-black text-slate-400 uppercase tracking-widest hover:text-red-500 transition-colors"
+              onClick={() => setActiveTab('admin')}
+              className={cn(
+                "flex items-center gap-2 text-[10px] font-black uppercase tracking-widest transition-all px-3 py-1 rounded-full",
+                activeTab === 'admin' ? "bg-primary text-white" : "text-slate-400 hover:bg-slate-100"
+              )}
             >
-              <LogOut className="w-3.5 h-3.5" />
+              <ShieldCheck className="w-3.5 h-3.5" /> Admin
+            </button>
+            <button 
+              onClick={handleResetDemo}
+              className="text-[10px] font-black text-slate-400 uppercase tracking-widest hover:text-primary transition-colors flex items-center gap-1"
+              title="Reset Demo Data"
+            >
+              <RefreshCw className="w-3 h-3" /> Sıfırla
             </button>
           </div>
         </div>
 
-        {activeTab === 'plan' && (
-          <RoutePlanner onPlan={handlePlanRoute} isLoading={loading} />
-        )}
-
-        {activeTab === 'admin' && isAdmin && (
-          <AdminPanel />
-        )}
-
+        {activeTab === 'plan' && <RoutePlanner onPlan={handlePlanRoute} isLoading={loading} />}
+        {activeTab === 'admin' && <AdminPanel />}
         {activeTab === 'map' && (
           <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
             {route && (
@@ -334,9 +321,7 @@ function MetroPulseApp() {
           </div>
         )}
 
-        {activeTab === 'rewards' && (
-          <GamificationHub points={userProfile?.currentPoints || 0} streak={userProfile?.currentStreak || 0} />
-        )}
+        {activeTab === 'rewards' && <GamificationHub points={userProfile?.currentPoints || 0} streak={userProfile?.currentStreak || 0} />}
 
         {activeTab === 'offline' && (
           <div className="animate-in fade-in slide-in-from-bottom-4 duration-700">
