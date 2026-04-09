@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { Train, Clock, Users, Save, Database } from 'lucide-react';
+import { Train, Clock, Users, Save, Database, Camera, Radio, Activity } from 'lucide-react';
 import { useMemoFirebase } from '@/firebase/provider';
 
 export function AdminPanel() {
@@ -39,7 +39,8 @@ export function AdminPanel() {
         timeInterval: interval,
         frequencyMinutes: Number(frequency),
         manualCongestionLevel: congestion,
-        lastUpdated: new Date().toISOString()
+        lastUpdated: new Date().toISOString(),
+        source: "Manual"
       }, { merge: true });
 
       toast({ title: "Məlumat yeniləndi", description: `${selectedStation} üçün cədvəl qeyd olundu.` });
@@ -50,6 +51,31 @@ export function AdminPanel() {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500">
+      {/* IoT Status Card */}
+      <Card className="border-none shadow-xl bg-emerald-950 text-white overflow-hidden relative">
+        <div className="absolute top-0 right-0 p-4 opacity-20">
+          <Radio className="w-20 h-20 text-emerald-400 animate-pulse" />
+        </div>
+        <CardContent className="p-6 relative z-10">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="bg-emerald-500/20 p-2 rounded-lg border border-emerald-500/30">
+              <Camera className="w-5 h-5 text-emerald-400" />
+            </div>
+            <div>
+              <h4 className="font-headline font-bold">IoT Sensor Girişi (ESP32-CAM)</h4>
+              <p className="text-[10px] text-emerald-400 font-bold uppercase tracking-widest">Aktiv Bağlantı Gözlənilir...</p>
+            </div>
+          </div>
+          <div className="bg-emerald-900/50 rounded-xl p-3 border border-emerald-800 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Activity className="w-3 h-3 text-emerald-400 animate-bounce" />
+              <span className="text-[10px] font-bold text-emerald-200">Endpoint: /api/camera-update</span>
+            </div>
+            <span className="text-[9px] bg-emerald-500/20 text-emerald-400 px-2 py-0.5 rounded-full border border-emerald-500/30 font-bold">ONLINE</span>
+          </div>
+        </CardContent>
+      </Card>
+
       <Card className="border-none shadow-xl bg-slate-900 text-white">
         <CardHeader>
           <div className="flex items-center gap-3">
@@ -124,10 +150,23 @@ export function AdminPanel() {
         </h3>
         <div className="space-y-2">
           {schedules?.map(s => (
-            <div key={s.id} className="bg-white p-3 rounded-xl shadow-sm border flex items-center justify-between">
-              <div>
-                <p className="font-bold text-sm text-slate-800">{s.stationId}</p>
-                <p className="text-[10px] text-slate-400 font-bold uppercase">{s.timeInterval} | {s.frequencyMinutes} dəq</p>
+            <div key={s.id} className="bg-white p-3 rounded-xl shadow-sm border flex items-center justify-between group">
+              <div className="flex items-center gap-3">
+                {s.source === "ESP32-CAM" ? (
+                  <div className="p-2 bg-emerald-50 rounded-lg">
+                    <Camera className="w-4 h-4 text-emerald-600" />
+                  </div>
+                ) : (
+                  <div className="p-2 bg-slate-50 rounded-lg">
+                    <Database className="w-4 h-4 text-slate-400" />
+                  </div>
+                )}
+                <div>
+                  <p className="font-bold text-sm text-slate-800">{s.stationId}</p>
+                  <p className="text-[10px] text-slate-400 font-bold uppercase">
+                    {s.timeInterval} {s.detectedCount ? `| ${s.detectedCount} Lego` : `| ${s.frequencyMinutes} dəq`}
+                  </p>
+                </div>
               </div>
               <div className={`px-3 py-1 rounded-full text-[9px] font-bold uppercase ${
                 s.manualCongestionLevel === 'low' ? 'bg-emerald-100 text-emerald-600' :
