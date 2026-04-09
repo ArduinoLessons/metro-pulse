@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { useFirestore, useCollection } from '@/firebase';
-import { collection, doc, setDoc, query, orderBy } from 'firebase/firestore';
+import { collection, doc, setDoc, query, orderBy, writeBatch } from 'firebase/firestore';
 import { STATIONS } from '@/app/lib/metro-data';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { Train, Clock, Users, Save, Database, Camera, Radio, Activity, Terminal, ShieldAlert, Cpu, Info, Zap } from 'lucide-react';
+import { Train, Clock, Users, Save, Database, Camera, Radio, Activity, Terminal, ShieldAlert, Cpu, Info, Zap, LayoutGrid, RotateCcw } from 'lucide-react';
 import { useMemoFirebase } from '@/firebase/provider';
 import { cn } from '@/lib/utils';
 import { SCI_CONSTANTS } from '@/app/lib/metro-utils';
@@ -23,6 +23,7 @@ export function AdminPanel() {
   const [interval, setInterval] = useState("08:00-09:00");
   const [frequency, setFrequency] = useState("3");
   const [congestion, setCongestion] = useState("medium");
+  const [isSeeding, setIsSeeding] = useState(false);
 
   const schedulesQuery = useMemoFirebase(() => query(collection(db, 'schedules'), orderBy('lastUpdated', 'desc')), [db]);
   const { data: schedules } = useCollection(schedulesQuery);
@@ -50,14 +51,79 @@ export function AdminPanel() {
     }
   };
 
+  const handleSeedData = async () => {
+    setIsSeeding(true);
+    const batch = writeBatch(db);
+    const timeWindow = "08:00-09:00"; // Peak hour example
+
+    const patterns: Record<string, string> = {
+      "Həzi Aslanov": "low",
+      "Əhmədli": "low",
+      "Xalqlar Dostluğu": "low",
+      "Neftçilər": "low",
+      "Qara Qarayev": "medium",
+      "Koroğlu": "medium",
+      "Ulduz": "medium",
+      "Nəriman Nərimanov": "high",
+      "Gənclik": "high",
+      "28 May": "very high",
+      "Nizami": "high",
+      "Elmlər Akademiyası": "high",
+      "İnşaatçılar": "medium",
+      "20 Yanvar": "medium",
+      "Memar Əcəmi": "high",
+      "Nəsimi": "low",
+      "Azadlıq Prospekti": "low",
+      "Dərnəgül": "low",
+      "İçərişəhər": "low",
+      "Sahil": "medium"
+    };
+
+    try {
+      STATIONS.forEach(station => {
+        const level = patterns[station] || "medium";
+        const id = `${station.replace(/\s+/g, '')}_Peak`;
+        const ref = doc(db, 'schedules', id);
+        batch.set(ref, {
+          id,
+          stationId: station,
+          timeInterval: timeWindow,
+          frequencyMinutes: 2,
+          manualCongestionLevel: level,
+          lastUpdated: new Date().toISOString(),
+          source: "Auto-Pattern"
+        }, { merge: true });
+      });
+
+      await batch.commit();
+      toast({ title: "Sistem Başlatıldı", description: "Bakı Metrosu hərəkət modeli yükləndi." });
+    } catch (e) {
+      toast({ title: "Xəta", variant: "destructive" });
+    } finally {
+      setIsSeeding(false);
+    }
+  };
+
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-right-10 duration-700 pb-12">
-      <div className="flex items-center gap-3 px-1">
-        <Terminal className="w-6 h-6 text-primary" />
-        <h2 className="text-3xl font-headline font-black text-slate-900 tracking-tight italic">Control.Center</h2>
+      <div className="flex items-center justify-between px-1">
+        <div className="flex items-center gap-3">
+          <Terminal className="w-6 h-6 text-primary" />
+          <h2 className="text-3xl font-headline font-black text-slate-900 tracking-tight italic">Control.Center</h2>
+        </div>
+        <Button 
+          variant="outline" 
+          size="sm" 
+          onClick={handleSeedData}
+          disabled={isSeeding}
+          className="border-primary/20 text-primary font-black uppercase tracking-widest text-[9px] rounded-xl hover:bg-primary/5"
+        >
+          <RotateCcw className={cn("w-3 h-3 mr-2", isSeeding && "animate-spin")} />
+          Initialize Pattern
+        </Button>
       </div>
 
-      {/* SCI Formula Section - Pitch Essential */}
+      {/* SCI Formula Section */}
       <Card className="border-none shadow-2xl bg-white overflow-hidden rounded-[2.5rem] border-2 border-primary/5">
         <CardHeader className="bg-primary/5 pb-4">
           <div className="flex items-center gap-3">
@@ -92,21 +158,14 @@ export function AdminPanel() {
                <div className="w-8 h-8 rounded-full bg-orange-500/10 flex items-center justify-center shrink-0 text-orange-500 font-black">T</div>
                <div>
                   <p className="text-xs font-black text-slate-800 uppercase tracking-tight">Gözləmə Zamanı (T_wait)</p>
-                  <p className="text-[11px] text-slate-500 font-medium">Qatarın gəlmə intervalı artdıqca sərnişin komfortunun azalma dərəcəsi ({SCI_CONSTANTS.BETA}).</p>
-               </div>
-            </div>
-            <div className="flex items-start gap-4 p-4 rounded-2xl bg-slate-50 border border-slate-100">
-               <div className="w-8 h-8 rounded-full bg-accent/10 flex items-center justify-center shrink-0 text-accent font-black">L</div>
-               <div>
-                  <p className="text-xs font-black text-slate-800 uppercase tracking-tight">Kəsişmə Yükü (L_overlap)</p>
-                  <p className="text-[11px] text-slate-500 font-medium">Qırmızı və Yaşıl xətlərin birləşdiyi stansiyalardakı (məs: 28 May) əlavə sıxlıq çəkisi ({SCI_CONSTANTS.GAMMA}).</p>
+                  <p className="text-[11px] text-slate-500 font-medium">Qatarın gəlmə intervalı ({SCI_CONSTANTS.BETA}). Bakıda iş vaxtı (06:00-00:00) interval 2-3 dəqiqədir.</p>
                </div>
             </div>
           </div>
         </CardContent>
       </Card>
 
-      {/* IoT Status Card - Pitch Optimized */}
+      {/* IoT Status Card */}
       <Card className="border-none shadow-2xl bg-slate-900 text-white overflow-hidden rounded-[2.5rem] relative">
         <div className="absolute top-0 right-0 p-8 opacity-20 pointer-events-none">
           <Radio className="w-32 h-32 text-accent animate-pulse" />
@@ -134,14 +193,6 @@ export function AdminPanel() {
                <span className="text-[9px] font-black text-white/40 uppercase block mb-1">AI Inference Delay</span>
                <p className="text-xl font-mono font-bold text-accent">12ms</p>
             </div>
-          </div>
-
-          <div className="bg-accent/10 rounded-2xl p-4 border border-accent/20 flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <Activity className="w-4 h-4 text-accent" />
-              <span className="text-[10px] font-black text-accent uppercase tracking-widest">Hook: /api/camera-update</span>
-            </div>
-            <span className="text-[9px] bg-accent text-slate-900 px-3 py-1 rounded-full font-black uppercase tracking-tighter">Connected</span>
           </div>
         </CardContent>
       </Card>
@@ -226,6 +277,10 @@ export function AdminPanel() {
                   <div className="p-4 bg-accent/10 rounded-2xl shadow-inner relative overflow-hidden">
                     <Camera className="w-6 h-6 text-accent" />
                   </div>
+                ) : s.source === "Auto-Pattern" ? (
+                  <div className="p-4 bg-primary/10 rounded-2xl shadow-inner">
+                    <LayoutGrid className="w-6 h-6 text-primary" />
+                  </div>
                 ) : (
                   <div className="p-4 bg-slate-100 rounded-2xl shadow-inner">
                     <Database className="w-6 h-6 text-slate-400" />
@@ -242,6 +297,7 @@ export function AdminPanel() {
                 "px-4 py-2 rounded-2xl text-[10px] font-black uppercase tracking-tighter shadow-sm",
                 s.manualCongestionLevel === 'low' ? 'bg-emerald-100 text-emerald-700' :
                 s.manualCongestionLevel === 'medium' ? 'bg-yellow-100 text-yellow-700' :
+                s.manualCongestionLevel === 'high' ? 'bg-orange-100 text-orange-700' :
                 'bg-red-100 text-red-700'
               )}>
                 {s.manualCongestionLevel}
