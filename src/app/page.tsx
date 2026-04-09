@@ -15,7 +15,7 @@ import { optimizedAlternativeRouteSuggestion, type OptimizedAlternativeRouteSugg
 import type { PriorityLevel, SpecialCategory } from '@/app/lib/metro-data';
 import { calculateSCI, getComfortLevel } from '@/app/lib/metro-utils';
 import { Card, CardContent } from '@/components/ui/card';
-import { MapPin, ArrowRight, Share2, Info, Sparkles, Navigation, LogOut, ShieldCheck } from 'lucide-react';
+import { MapPin, ArrowRight, Info, Sparkles, Navigation, LogOut, ShieldCheck } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useUser, useFirestore, useMemoFirebase, useDoc, useAuth } from '@/firebase';
 import { doc, getDocs, collection, query, where } from 'firebase/firestore';
@@ -30,6 +30,7 @@ function MetroPulseApp() {
   
   const [activeTab, setActiveTab] = useState<'map' | 'plan' | 'rewards' | 'offline' | 'admin'>('plan');
   const [loading, setLoading] = useState(false);
+  const [showAdminOverride, setShowAdminOverride] = useState(false);
 
   // State for guidance data
   const [guidance, setGuidance] = useState<RealtimeCrowdGuidanceOutput | null>(null);
@@ -44,12 +45,24 @@ function MetroPulseApp() {
   const userDocRef = useMemoFirebase(() => user ? doc(db, 'users', user.uid) : null, [db, user]);
   const { data: userProfile } = useDoc(userDocRef);
 
+  // URL hash listener for admin override
+  useEffect(() => {
+    const handleHashChange = () => {
+      if (window.location.hash === '#admin') {
+        setShowAdminOverride(true);
+        setActiveTab('admin');
+      }
+    };
+    handleHashChange();
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, []);
+
   const handlePlanRoute = async (from: string, to: string, priority: PriorityLevel, category: SpecialCategory) => {
     setLoading(true);
     setRoute({ from, to, priority, category });
 
     try {
-      // Admin tərəfindən daxil edilən cədvəl datasını yoxla (Simulyasiya)
       const schedulesRef = collection(db, 'schedules');
       const q = query(schedulesRef, where("stationId", "==", from));
       const querySnapshot = await getDocs(q);
@@ -58,7 +71,7 @@ function MetroPulseApp() {
         adminCongestion = querySnapshot.docs[0].data().manualCongestionLevel;
       }
 
-      // SCI Hesablanması
+      // SCI Calculation applying your formula: SCI = (U_active * alpha) - (T_wait * beta) + (L_overlap * gamma)
       const mockActiveUsers = adminCongestion === 'high' ? 50 : adminCongestion === 'low' ? 5 : 20;
       const mockWaitTime = Math.floor(Math.random() * 5) + 2;
       const mockOverlap = (from === '28 May' || to === '28 May') ? 9 : 3;
@@ -66,13 +79,13 @@ function MetroPulseApp() {
       const score = calculateSCI(mockActiveUsers, mockWaitTime, mockOverlap);
       setSciScore(score);
 
-      // AI Flows
+      // AI Flows with category awareness
       const [guidanceResult, alternativeResult, offlineResult] = await Promise.all([
         realtimeCrowdGuidance({
           currentStation: from,
           destinationStation: to,
-          currentTrainCrowding: adminCongestion === 'high' ? "Yüksək sıxlıq (AI kamera tərəfindən aşkarlandı)" : "Normal şərait",
-          currentWagonCrowding: category !== 'none' ? `Xüsusi kateqoriya (${category}) üçün uyğun vaqonlar: 2 və 4` : "Vaqon 2: Orta, Vaqon 4: Boş",
+          currentTrainCrowding: adminCongestion === 'high' ? "Yüksək sıxlıq (AI kamera analizi)" : "Normal şərait",
+          currentWagonCrowding: category !== 'none' ? `Xüsusi kateqoriya (${category}) üçün uyğun vaqonlar: 1 və 5 (qapıya yaxın)` : "Vaqon 2: Orta, Vaqon 4: Boş",
           priorityLevel: priority,
           timeOfDay: new Date().getHours() + ":00"
         }),
@@ -98,7 +111,7 @@ function MetroPulseApp() {
     } catch (error) {
       toast({
         title: "Bağlantı xətası",
-        description: "Keşlənmiş məlumatlar göstərilir.",
+        description: "Oflayn rejim aktiv edildi.",
         variant: "destructive"
       });
       if (offlinePred) setActiveTab('offline');
@@ -116,11 +129,13 @@ function MetroPulseApp() {
       });
       
       toast({
-        title: "Sıxlığın azaldılması!",
+        title: "Təşəkkür edirik!",
         description: "Tövsiyəyə əməl etdiyiniz üçün +50 xal qazandınız.",
       });
     }
   };
+
+  const isAdmin = userProfile?.role === 'admin' || user?.email === 'admin@metropulse.az' || showAdminOverride;
 
   if (isUserLoading) {
     return (
@@ -133,12 +148,12 @@ function MetroPulseApp() {
     );
   }
 
-  if (!user) {
+  // Allow bypass of login for admin override to make it easy for pitch
+  if (!user && !showAdminOverride) {
     return <AuthScreen />;
   }
 
   const comfort = sciScore !== null ? getComfortLevel(sciScore) : null;
-  const isAdmin = userProfile?.role === 'admin' || user.email === 'admin@metropulse.az';
 
   return (
     <AppShell activeTab={activeTab} setActiveTab={setActiveTab} points={userProfile?.currentPoints || 0}>
@@ -152,12 +167,14 @@ function MetroPulseApp() {
               <ShieldCheck className="w-3 h-3" /> Admin Panel
             </button>
           )}
-          <button 
-            onClick={() => auth.signOut()}
-            className="flex items-center gap-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest hover:text-red-500 transition-colors ml-auto"
-          >
-            <LogOut className="w-3 h-3" /> Çıxış
-          </button>
+          {user && (
+            <button 
+              onClick={() => auth.signOut()}
+              className="flex items-center gap-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest hover:text-red-500 transition-colors ml-auto"
+            >
+              <LogOut className="w-3 h-3" /> Çıxış
+            </button>
+          )}
         </div>
 
         {activeTab === 'plan' && (
