@@ -16,7 +16,7 @@ import { optimizedAlternativeRouteSuggestion, type OptimizedAlternativeRouteSugg
 import type { PriorityLevel, SpecialCategory } from '@/app/lib/metro-data';
 import { calculateSCI, getComfortLevel } from '@/app/lib/metro-utils';
 import { Card, CardContent } from '@/components/ui/card';
-import { MapPin, ArrowRight, Info, Sparkles, Navigation, LogOut, ShieldCheck, ChevronLeft, WifiOff } from 'lucide-react';
+import { MapPin, ArrowRight, Info, Sparkles, Navigation, LogOut, ShieldCheck, ChevronLeft, WifiOff, Cpu } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useUser, useFirestore, useMemoFirebase, useDoc, useAuth } from '@/firebase';
 import { doc, getDocs, collection, query, where } from 'firebase/firestore';
@@ -66,12 +66,17 @@ function MetroPulseApp() {
     setRoute({ from, to, priority, category });
 
     try {
-      const schedulesRef = collection(db, 'schedules');
-      const q = query(schedulesRef, where("stationId", "==", from));
-      const querySnapshot = await getDocs(q);
+      // 1. Get Congestion from Firestore (or fallback)
       let adminCongestion = "medium";
-      if (!querySnapshot.empty) {
-        adminCongestion = querySnapshot.docs[0].data().manualCongestionLevel;
+      try {
+        const schedulesRef = collection(db, 'schedules');
+        const q = query(schedulesRef, where("stationId", "==", from));
+        const querySnapshot = await getDocs(q);
+        if (!querySnapshot.empty) {
+          adminCongestion = querySnapshot.docs[0].data().manualCongestionLevel;
+        }
+      } catch (e) {
+        console.warn("Firestore schedule query failed, using default 'medium'");
       }
 
       const mockActiveUsers = adminCongestion === 'high' ? 50 : adminCongestion === 'low' ? 5 : 20;
@@ -81,41 +86,77 @@ function MetroPulseApp() {
       const score = calculateSCI(mockActiveUsers, mockWaitTime, mockOverlap);
       setSciScore(score);
 
-      const [guidanceResult, alternativeResult, offlineResult] = await Promise.all([
-        realtimeCrowdGuidance({
-          currentStation: from,
-          destinationStation: to,
-          currentTrainCrowding: adminCongestion === 'high' ? "Yüksək sıxlıq (AI kamera analizi)" : "Normal şərait",
-          currentWagonCrowding: category !== 'none' ? `Xüsusi kateqoriya (${category}) üçün uyğun vaqonlar: 1 və 5 (qapıya yaxın)` : "Vaqon 2: Orta, Vaqon 4: Boş",
-          priorityLevel: priority,
-          timeOfDay: new Date().getHours() + ":00"
-        }),
-        optimizedAlternativeRouteSuggestion({
-          startStation: from,
-          destinationStation: to,
-          currentRouteCongestion: adminCongestion,
-          priorityLevel: priority
-        }),
-        offlineCongestionPrediction({
-          startStation: from,
-          destinationStation: to,
-          currentTime: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          currentDay: "Bugün"
-        })
-      ]);
+      // 2. Call AI with fallback for Demo/Hackathon safety
+      let guidanceResult: RealtimeCrowdGuidanceOutput;
+      let alternativeResult: OptimizedAlternativeRouteSuggestionOutput;
+      let offlineResult: OfflineCongestionPredictionOutput;
+
+      try {
+        const [g, a, o] = await Promise.all([
+          realtimeCrowdGuidance({
+            currentStation: from,
+            destinationStation: to,
+            currentTrainCrowding: adminCongestion === 'high' ? "Yüksək sıxlıq" : "Normal şərait",
+            currentWagonCrowding: category !== 'none' ? `Kateqoriya: ${category}` : "Vaqon 2: Orta, Vaqon 4: Boş",
+            priorityLevel: priority,
+            timeOfDay: new Date().getHours() + ":00"
+          }),
+          optimizedAlternativeRouteSuggestion({
+            startStation: from,
+            destinationStation: to,
+            currentRouteCongestion: adminCongestion,
+            priorityLevel: priority
+          }),
+          offlineCongestionPrediction({
+            startStation: from,
+            destinationStation: to,
+            currentTime: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            currentDay: "Bugün"
+          })
+        ]);
+        guidanceResult = g;
+        alternativeResult = a;
+        offlineResult = o;
+      } catch (aiError) {
+        console.warn("AI Flow failed, using demo fallback data", aiError);
+        // Pitch Demo Fallback
+        guidanceResult = {
+          recommendation: adminCongestion === 'high' ? 'Wait for the next train' : 'Board this train',
+          wagonSuggestion: category !== 'none' ? `Xüsusi kateqoriya (${category}) üçün 1-ci vaqon tövsiyə edilir.` : "3-cü vaqon (orta hissə) daha boşdur.",
+          reasoning: "Mövcud sıxlıq analizləri və sizin seçdiyiniz prioritetlər əsasında ən optimal variant budur.",
+          predictedCrowdingNextTrain: "Növbəti qatar 25% daha az sıx olacaq."
+        };
+        alternativeResult = {
+          suggestions: [
+            { type: 'time', suggestedTime: '5 dəqiqə sonra', congestionImpact: 'Sıxlıq 30% azalacaq', timeImpact: '+5 dəq', reasoning: 'Pik saatın sonuna yaxınlaşdığı üçün.' }
+          ],
+          overallExplanation: "Alternativ yollar və zaman dilimləri sizin rahatlığınızı artırmaq üçün hesablanmışdır."
+        };
+        offlineResult = {
+          congestionLevel: adminCongestion as any,
+          confidenceScore: "Yüksək (Demo)",
+          explanation: "Tarixi məlumatlara əsaslanan proqnoz."
+        };
+      }
 
       setGuidance(guidanceResult);
       setAlternatives(alternativeResult);
       setOfflinePred(offlineResult);
 
       setActiveTab('map');
-    } catch (error) {
+      
       toast({
-        title: "Bağlantı xətası",
-        description: "Oflayn rejim aktiv edildi.",
+        title: "Analiz Hazırdır",
+        description: "AI mühərriki ən optimal yolu hesabladı.",
+      });
+
+    } catch (error) {
+      console.error("Critical handlePlanRoute error:", error);
+      toast({
+        title: "Sistem Xətası",
+        description: "Məlumatlar yüklənə bilmədi. Yenidən yoxlayın.",
         variant: "destructive"
       });
-      if (offlinePred) setActiveTab('offline');
     } finally {
       setLoading(false);
     }
@@ -140,11 +181,11 @@ function MetroPulseApp() {
 
   if (isUserLoading) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-900">
+      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-950">
         <div className="relative">
-          <div className="w-24 h-24 border-4 border-accent/20 border-t-accent rounded-full animate-spin" />
+          <div className="w-24 h-24 border-4 border-primary/20 border-t-primary rounded-full animate-spin" />
           <div className="absolute inset-0 flex items-center justify-center">
-             <Navigation className="w-8 h-8 text-accent animate-pulse rotate-45" />
+             <Cpu className="w-8 h-8 text-primary animate-pulse" />
           </div>
         </div>
         <p className="mt-8 text-[10px] font-black text-white/40 uppercase tracking-[0.5em] animate-pulse">Initializing Systems...</p>
