@@ -93,7 +93,6 @@ export function AdminPanel() {
 
     try {
       STATIONS.forEach(station => {
-        const level = patterns[station] || "medium";
         const id = `${station.replace(/\s+/g, '')}_Peak`;
         const ref = doc(db, 'schedules', id);
         batch.set(ref, {
@@ -101,7 +100,7 @@ export function AdminPanel() {
           stationId: station,
           timeInterval: timeWindow,
           frequencyMinutes: 2,
-          manualCongestionLevel: level,
+          manualCongestionLevel: patterns[station] || "medium",
           lastUpdated: new Date().toISOString(),
           source: "Auto-Pattern"
         }, { merge: true });
@@ -135,7 +134,7 @@ export function AdminPanel() {
         </Button>
       </div>
 
-      {/* Schematic Metro Map: Parallel & Fork */}
+      {/* Schematic Metro Map: Optimized for Mobile Screen */}
       <Card className="border-none shadow-2xl bg-slate-950 text-white overflow-hidden rounded-[2.5rem]">
         <CardHeader className="bg-white/5 border-b border-white/5 pb-4">
           <div className="flex items-center gap-3">
@@ -148,79 +147,80 @@ export function AdminPanel() {
              </div>
           </div>
         </CardHeader>
-        <CardContent className="p-8">
-          <div className="relative space-y-16 py-10">
+        <CardContent className="p-4 md:p-8">
+          <div className="space-y-12 py-6 overflow-hidden">
             
-            {/* Shared Parallel Section */}
-            <div className="flex items-center justify-between relative">
-              <div className="absolute top-[18px] left-0 right-0 h-1.5 bg-gradient-to-r from-red-600 to-emerald-600 rounded-full opacity-30" />
-              <div className="absolute top-[12px] left-0 right-0 h-[2px] bg-red-600 rounded-full" />
-              <div className="absolute top-[24px] left-0 right-0 h-[2px] bg-emerald-600 rounded-full" />
-              
-              {SHARED_SECTION.map((station, idx) => (
-                <div key={idx} className="flex flex-col items-center gap-6 group relative z-10">
-                  <div className={cn(
-                    "w-5 h-5 rounded-full border-4 border-slate-950 shadow-lg transition-all group-hover:scale-125 bg-white ring-2",
-                    station === "28 May" ? "ring-primary animate-pulse scale-125" : "ring-slate-700"
-                  )} />
-                  <span className={cn(
-                    "text-[8px] font-black uppercase tracking-tighter whitespace-nowrap rotate-45 origin-left mt-2",
-                    station === "28 May" ? "text-primary text-[10px]" : "text-white/40 group-hover:text-white"
-                  )}>
-                    {station}
-                  </span>
-                </div>
-              ))}
-
-              {/* Fork Arrows at 28 May */}
-              <div className="absolute -right-12 top-[18px] flex flex-col gap-8">
-                <ArrowUpRight className="w-6 h-6 text-red-600 animate-pulse" />
-                <ArrowDownRight className="w-6 h-6 text-emerald-600 animate-pulse" />
+            {/* Shared Section - Horizontal Scrollable */}
+            <div className="relative pb-16">
+              <span className="text-[10px] font-black text-primary/60 uppercase tracking-widest block mb-6 px-2">Shared Section (H.Aslanov - 28 May)</span>
+              <div className="flex items-center gap-10 overflow-x-auto no-scrollbar pb-10 px-4 snap-x">
+                {SHARED_SECTION.map((station, idx) => (
+                  <div key={idx} className="flex flex-col items-center gap-4 group relative snap-center">
+                    {/* Parallel Lines Background */}
+                    <div className="absolute top-[8px] -left-10 w-20 h-1.5 bg-gradient-to-r from-red-600 to-emerald-600 opacity-20 -z-10" />
+                    
+                    <div className={cn(
+                      "w-4 h-4 rounded-full border-4 border-slate-950 shadow-lg transition-all group-hover:scale-125 bg-white ring-2 shrink-0",
+                      station === "28 May" ? "ring-primary animate-pulse scale-125" : "ring-slate-700"
+                    )} />
+                    <span className={cn(
+                      "text-[9px] font-black uppercase tracking-tighter whitespace-nowrap rotate-45 origin-left mt-2",
+                      station === "28 May" ? "text-primary text-[11px]" : "text-white/40 group-hover:text-white"
+                    )}>
+                      {station}
+                    </span>
+                    {station === "28 May" && (
+                       <div className="absolute -right-8 top-1">
+                          <ArrowUpRight className="w-4 h-4 text-red-600 animate-pulse" />
+                       </div>
+                    )}
+                  </div>
+                ))}
               </div>
             </div>
 
             {/* Branches Section */}
-            <div className="grid grid-cols-2 gap-20 pt-10">
+            <div className="grid grid-cols-1 gap-12">
               {/* Red Fork */}
-              <div className="relative space-y-8 pl-12 border-l-4 border-red-600/20 rounded-bl-3xl">
-                <span className="text-[10px] font-black text-red-500 uppercase tracking-widest block mb-4">Red Line Branch</span>
-                <div className="flex gap-12 items-center">
+              <div className="space-y-4">
+                <span className="text-[10px] font-black text-red-500 uppercase tracking-widest block px-2">Red Line Branch</span>
+                <div className="flex gap-8 items-center overflow-x-auto no-scrollbar px-4 pb-4">
                   {RED_FORK.map((station, idx) => (
-                    <div key={idx} className="flex flex-col items-center gap-4 group">
-                      <div className="w-4 h-4 rounded-full border-4 border-slate-950 bg-red-600 ring-2 ring-red-600/30" />
-                      <span className="text-[8px] font-black uppercase text-white/40 group-hover:text-white whitespace-nowrap">{station}</span>
+                    <div key={idx} className="flex flex-col items-center gap-3 group shrink-0">
+                      <div className="w-3.5 h-3.5 rounded-full border-4 border-slate-950 bg-red-600 ring-2 ring-red-600/30" />
+                      <span className="text-[9px] font-black uppercase text-white/40 group-hover:text-white whitespace-nowrap">{station}</span>
                     </div>
                   ))}
                 </div>
               </div>
 
-              {/* Green Fork */}
-              <div className="relative space-y-8 pl-12 border-l-4 border-emerald-600/20 rounded-bl-3xl">
-                <span className="text-[10px] font-black text-emerald-500 uppercase tracking-widest block mb-4">Green Line Branch</span>
-                <div className="flex overflow-x-auto no-scrollbar gap-12 items-center pb-4">
+              {/* Green Fork - Horizontal Scrollable */}
+              <div className="space-y-4">
+                <span className="text-[10px] font-black text-emerald-500 uppercase tracking-widest block px-2">Green Line Branch</span>
+                <div className="flex overflow-x-auto no-scrollbar gap-8 items-center pb-8 px-4">
                   {GREEN_FORK.map((station, idx) => (
-                    <div key={idx} className="flex flex-col items-center gap-4 group shrink-0">
-                      <div className="w-4 h-4 rounded-full border-4 border-slate-950 bg-emerald-600 ring-2 ring-emerald-600/30" />
-                      <span className="text-[8px] font-black uppercase text-white/40 group-hover:text-white whitespace-nowrap">{station}</span>
+                    <div key={idx} className="flex flex-col items-center gap-3 group shrink-0">
+                      <div className="w-3.5 h-3.5 rounded-full border-4 border-slate-950 bg-emerald-600 ring-2 ring-emerald-600/30" />
+                      <span className="text-[9px] font-black uppercase text-white/40 group-hover:text-white whitespace-nowrap">{station}</span>
                     </div>
                   ))}
                 </div>
               </div>
             </div>
 
-            <div className="bg-white/5 p-4 rounded-2xl flex items-center justify-between border border-white/5 mt-10">
+            <div className="bg-white/5 p-4 rounded-2xl space-y-3 border border-white/5 mt-4">
               <div className="flex items-center gap-3">
                 <Info className="w-4 h-4 text-primary" />
-                <p className="text-[10px] text-white/40 font-bold uppercase tracking-widest italic">H.Aslanov - 28 May arası hər iki xətt eyni yoldadır.</p>
+                <p className="text-[9px] text-white/40 font-bold uppercase tracking-widest italic">H.Aslanov - 28 May arası hər iki xətt eyni yoldadır.</p>
               </div>
-              <div className="flex gap-6">
+              <div className="flex flex-wrap gap-4">
                 <div className="flex items-center gap-2">
                   <div className="w-2 h-2 rounded-full bg-red-600" />
-                  <span className="text-[9px] font-black text-white/30 uppercase tracking-tighter">İçərişəhər İstiqaməti</span>
+                  <span className="text-[9px] font-black text-white/30 uppercase tracking-tighter">İçərişəhər</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <div className="w-2 h-2 rounded-full bg-emerald-600" />
-                  <span className="text-[9px] font-black text-white/30 uppercase tracking-tighter">Dərnəgül İstiqaməti</span>
+                  <span className="text-[9px] font-black text-white/30 uppercase tracking-tighter">Dərnəgül</span>
                 </div>
               </div>
             </div>
@@ -241,12 +241,12 @@ export function AdminPanel() {
              </div>
           </div>
         </CardHeader>
-        <CardContent className="p-8 space-y-6">
-          <div className="bg-slate-900 rounded-3xl p-8 text-center shadow-inner relative overflow-hidden group">
+        <CardContent className="p-6 md:p-8 space-y-6">
+          <div className="bg-slate-900 rounded-3xl p-6 md:p-8 text-center shadow-inner relative overflow-hidden group">
             <div className="absolute top-0 right-0 p-4 opacity-10">
                <Zap className="w-20 h-20 text-accent" />
             </div>
-            <p className="text-2xl md:text-3xl font-mono font-black text-white tracking-tighter leading-none italic">
+            <p className="text-xl md:text-3xl font-mono font-black text-white tracking-tighter leading-none italic break-all md:break-normal">
               SCI = (U<sub className="text-xs opacity-50">active</sub> × {SCI_CONSTANTS.ALPHA}) - (T<sub className="text-xs opacity-50">wait</sub> × {SCI_CONSTANTS.BETA}) + (L<sub className="text-xs opacity-50">overlap</sub> × {SCI_CONSTANTS.GAMMA})
             </p>
           </div>
@@ -273,7 +273,7 @@ export function AdminPanel() {
       {/* IoT Status Card */}
       <Card className="border-none shadow-2xl bg-slate-900 text-white overflow-hidden rounded-[2.5rem] relative">
         <div className="absolute top-0 right-0 p-8 opacity-20 pointer-events-none">
-          <Radio className="w-32 h-32 text-accent animate-pulse" />
+          <Radio className="w-24 h-24 text-accent animate-pulse" />
         </div>
         <CardContent className="p-8 relative z-10 space-y-6">
           <div className="flex items-center gap-4">
@@ -281,7 +281,7 @@ export function AdminPanel() {
               <Camera className="w-8 h-8 text-accent animate-float" />
             </div>
             <div>
-              <h4 className="font-headline font-black text-xl tracking-tight uppercase italic">IoT Edge Node: ESP32-CAM</h4>
+              <h4 className="font-headline font-black text-xl tracking-tight uppercase italic text-white">IoT Edge Node: ESP32-CAM</h4>
               <div className="flex items-center gap-2">
                  <div className="w-2 h-2 rounded-full bg-accent animate-ping" />
                  <span className="text-[10px] text-accent font-black uppercase tracking-[0.2em]">Live Stream Active</span>
@@ -314,7 +314,7 @@ export function AdminPanel() {
           </div>
         </CardHeader>
         <CardContent className="px-8 pb-8 pt-4 space-y-6">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-3">
               <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Target Station</Label>
               <Select value={selectedStation} onValueChange={setSelectedStation}>
