@@ -12,6 +12,7 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Train, Clock, Users, Save, Database, Camera, Radio, Activity, Terminal, ShieldAlert } from 'lucide-react';
 import { useMemoFirebase } from '@/firebase/provider';
+import { cn } from '@/lib/utils';
 
 export function AdminPanel() {
   const db = useFirestore();
