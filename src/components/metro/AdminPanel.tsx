@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { Train, Clock, Users, Save, Database, Camera, Radio, Activity, Terminal, ShieldAlert, Cpu, Info, Zap, LayoutGrid, RotateCcw } from 'lucide-react';
+import { Train, Clock, Users, Save, Database, Camera, Radio, Activity, Terminal, ShieldAlert, Cpu, Info, Zap, LayoutGrid, RotateCcw, Map as MapIcon, Share2 } from 'lucide-react';
 import { useMemoFirebase } from '@/firebase/provider';
 import { cn } from '@/lib/utils';
 import { SCI_CONSTANTS } from '@/app/lib/metro-utils';
@@ -54,7 +54,7 @@ export function AdminPanel() {
   const handleSeedData = async () => {
     setIsSeeding(true);
     const batch = writeBatch(db);
-    const timeWindow = "08:00-09:00"; // Peak hour example
+    const timeWindow = "08:00-09:00"; 
 
     const patterns: Record<string, string> = {
       "Həzi Aslanov": "low",
@@ -123,6 +123,88 @@ export function AdminPanel() {
         </Button>
       </div>
 
+      {/* Network Topology Section (SVG Map) */}
+      <Card className="border-none shadow-2xl bg-white overflow-hidden rounded-[2.5rem] border-2 border-primary/5">
+        <CardHeader className="bg-slate-950 text-white pb-4">
+          <div className="flex items-center gap-3">
+             <div className="p-2 bg-primary text-white rounded-xl">
+               <MapIcon className="w-5 h-5" />
+             </div>
+             <div>
+               <CardTitle className="text-xl font-headline font-black tracking-tight uppercase italic">Network.Topology</CardTitle>
+               <CardDescription className="text-[10px] font-black text-primary uppercase tracking-widest">Baku Metro Infrastructure Map</CardDescription>
+             </div>
+          </div>
+        </CardHeader>
+        <CardContent className="p-8 bg-slate-900 overflow-x-auto">
+          <div className="min-w-[600px] h-[400px] relative">
+            <svg viewBox="0 0 800 500" className="w-full h-full">
+              {/* Lines Background */}
+              {/* Red Line Path */}
+              <path d="M 750 400 L 400 250 L 100 250 L 50 350" fill="none" stroke="#ef4444" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" className="opacity-80" />
+              {/* Green Line Path */}
+              <path d="M 400 50 L 400 250 L 750 400" fill="none" stroke="#22c55e" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" className="opacity-80" />
+              <path d="M 400 250 L 100 50" fill="none" stroke="#22c55e" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" className="opacity-80" />
+              
+              {/* Shared Track Highlight */}
+              <path d="M 750 400 L 400 250" fill="none" stroke="white" strokeWidth="4" strokeDasharray="10 10" className="opacity-20 animate-pulse" />
+
+              {/* Station Nodes */}
+              {/* Hazi Aslanov Area */}
+              <g transform="translate(750, 400)">
+                <circle r="8" fill="white" stroke="#ef4444" strokeWidth="3" />
+                <text x="10" y="20" fill="white" fontSize="10" className="font-bold">H. Aslanov</text>
+              </g>
+
+              {/* Koroglu Area */}
+              <g transform="translate(600, 335)">
+                <circle r="6" fill="white" />
+                <text x="10" y="20" fill="white" fontSize="9" opacity="0.6">Koroğlu</text>
+              </g>
+
+              {/* 28 May - THE HUB */}
+              <g transform="translate(400, 250)">
+                <circle r="12" fill="#3b82f6" className="animate-pulse" />
+                <circle r="6" fill="white" />
+                <text x="-45" y="-15" fill="white" fontSize="14" className="font-black italic">28 MAY</text>
+              </g>
+
+              {/* Icherisheher Path */}
+              <g transform="translate(50, 350)">
+                <circle r="8" fill="#ef4444" />
+                <text x="-10" y="20" fill="#ef4444" fontSize="10" className="font-black">İÇƏRİŞƏHƏR</text>
+              </g>
+
+              {/* Dernagul Path */}
+              <g transform="translate(100, 50)">
+                <circle r="8" fill="#22c55e" />
+                <text x="-10" y="-10" fill="#22c55e" fontSize="10" className="font-black">DƏRNƏGÜL</text>
+              </g>
+
+              {/* Elmler Path */}
+              <g transform="translate(400, 50)">
+                <circle r="8" fill="#22c55e" />
+                <text x="15" y="0" fill="#22c55e" fontSize="10" className="font-black">ELMLƏR AK.</text>
+              </g>
+
+              {/* Indicators */}
+              <rect x="20" y="20" width="150" height="60" rx="10" fill="black" fillOpacity="0.5" stroke="white" strokeOpacity="0.1" />
+              <g transform="translate(35, 40)">
+                <circle r="4" fill="#ef4444" />
+                <text x="10" y="4" fill="white" fontSize="8" className="font-black">QIRMIZI XƏTT</text>
+              </g>
+              <g transform="translate(35, 60)">
+                <circle r="4" fill="#22c55e" />
+                <text x="10" y="4" fill="white" fontSize="8" className="font-black">YAŞIL XƏTT</text>
+              </g>
+            </svg>
+          </div>
+          <p className="text-[10px] text-slate-500 font-black uppercase text-center mt-4 tracking-widest italic opacity-50">
+            Digital infrastructure layout provided by MetroPulse AI Engine
+          </p>
+        </CardContent>
+      </Card>
+
       {/* SCI Formula Section */}
       <Card className="border-none shadow-2xl bg-white overflow-hidden rounded-[2.5rem] border-2 border-primary/5">
         <CardHeader className="bg-primary/5 pb-4">
@@ -158,7 +240,7 @@ export function AdminPanel() {
                <div className="w-8 h-8 rounded-full bg-orange-500/10 flex items-center justify-center shrink-0 text-orange-500 font-black">T</div>
                <div>
                   <p className="text-xs font-black text-slate-800 uppercase tracking-tight">Gözləmə Zamanı (T_wait)</p>
-                  <p className="text-[11px] text-slate-500 font-medium">Qatarın gəlmə intervalı ({SCI_CONSTANTS.BETA}). Bakıda iş vaxtı (06:00-00:00) interval 2-3 dəqiqədir.</p>
+                  <p className="text-[11px] text-slate-500 font-medium">Bakıda iş vaxtı (06:00-00:00) interval 2-3 dəqiqədir.</p>
                </div>
             </div>
           </div>
