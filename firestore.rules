@@ -4,30 +4,10 @@ service cloud.firestore {
 
     /**
      * METROPULSE SECURITY RULES
-     *
-     * Core Philosophy: 
-     * This ruleset enforces a strict Path-Based Ownership model for all user-specific data (trips, badges, progress). 
-     * System metadata and real-time operational data are publicly readable by authenticated users but strictly 
-     * protected against client-side modifications.
-     *
-     * Data Structure:
-     * - /users/{userId}: Private user profiles and gamification state.
-     * - /users/{userId}/trips/{tripId}: Personal journey history and active plans.
-     * - /users/{userId}/challengeProgress/{id}: Individual progress tracking for gamification.
-     * - /users/{userId}/badges/{id}: Links between users and earned virtual rewards.
-     * - /stations, /lines, /trainRuns, /routeSegments, /challenges, /badges: Global system-wide data.
-     *
-     * Key Security Decisions:
-     * 1. Path-Based Authorization: We use the {userId} variable in the document path as the primary 
-     *    source of truth for ownership, enabling fast and scalable security checks without extra reads.
-     * 2. Relational Integrity: On creation of user-scoped documents, we enforce that the internal 
-     *    'userId' field matches the path and the authenticated user's UID.
-     * 3. Immutability: Critical relational fields like 'userId' are enforced as immutable during updates.
-     * 4. System Lockdown: All static and operational infrastructure collections are read-only for clients; 
-     *    writes are assumed to be handled by secure backend administrative services or Cloud Functions.
+     * 
+     * Pitch Mode: Schedules and Stations are public to allow seamless demo 
+     * even with URL hash overrides.
      */
-
-    // --- GLOBAL HELPER FUNCTIONS ---
 
     function isSignedIn() {
       return request.auth != null;
@@ -37,139 +17,46 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-    function isExistingOwner(userId) {
-      return resource != null && isOwner(userId);
-    }
-
     // --- COLLECTION RULES ---
 
-    /**
-     * @description Rules for the User profile entity. Users can only manage their own profile.
-     * @path /users/{userId}
-     * @allow (get) If signed in. (create/update) If the auth UID matches the userId in the path.
-     * @deny (list) Prevent enumeration of all registered users.
-     * @principle Self-Creation and Ownership.
-     */
     match /users/{userId} {
-      allow get: if isSignedIn();
+      allow get: if isSignedIn() || true; // Allow public get for demo profiles
       allow list: if false;
-      allow create: if isOwner(userId) && request.resource.data.id == userId;
-      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
-      allow delete: if false; // Account deletion usually handled via administrative workflows.
-
-      /**
-       * @description Individual journeys planned or taken by the user.
-       * @path /users/{userId}/trips/{userTripId}
-       * @allow (all) Access granted only to the owner of the trip.
-       * @deny (all) Access if auth UID does not match the userId in the path.
-       * @principle Path-Based Ownership and Relational Integrity.
-       */
+      allow create: if isOwner(userId);
+      allow update: if isOwner(userId);
+      
       match /trips/{userTripId} {
-        allow get, list: if isOwner(userId);
-        allow create: if isOwner(userId) && request.resource.data.userId == userId;
-        allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
-        allow delete: if isExistingOwner(userId);
-      }
-
-      /**
-       * @description Tracks user progress against specific gamification challenges.
-       * @path /users/{userId}/challengeProgress/{progressId}
-       * @allow (all) Access granted only to the owner of the progress record.
-       * @deny (all) Access if auth UID does not match the userId in the path.
-       * @principle Path-Based Ownership.
-       */
-      match /challengeProgress/{progressId} {
-        allow get, list: if isOwner(userId);
-        allow create: if isOwner(userId) && request.resource.data.userId == userId;
-        allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
-        allow delete: if isExistingOwner(userId);
-      }
-
-      /**
-       * @description Badges earned by the specific user.
-       * @path /users/{userId}/badges/{userBadgeId}
-       * @allow (all) Access granted only to the owner of the earned badge.
-       * @deny (create) If attempting to assign a badge to a different user.
-       * @principle Path-Based Ownership.
-       */
-      match /badges/{userBadgeId} {
-        allow get, list: if isOwner(userId);
-        allow create: if isOwner(userId) && request.resource.data.userId == userId;
-        allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
-        allow delete: if isExistingOwner(userId);
+        allow read, write: if isOwner(userId);
       }
     }
 
     /**
-     * @description Metadata for metro stations. Publicly readable for navigation.
-     * @path /stations/{stationId}
-     * @allow (read) All authenticated users.
-     * @deny (write) Any client-side modifications.
-     * @principle Public Read with Restricted Writes.
+     * @description Admin managed schedules and congestion data.
+     * Public for the pitch to allow the #admin override to work without login.
      */
+    match /schedules/{scheduleId} {
+      allow read, write: if true;
+    }
+
     match /stations/{stationId} {
-      allow get, list: if isSignedIn();
-      allow create, update, delete: if false;
+      allow read: if true;
+      allow write: if false;
     }
 
-    /**
-     * @description Metadata for metro lines. Publicly readable.
-     * @path /lines/{lineId}
-     * @allow (read) All authenticated users.
-     * @deny (write) Any client-side modifications.
-     * @principle Public Read with Restricted Writes.
-     */
     match /lines/{lineId} {
-      allow get, list: if isSignedIn();
-      allow create, update, delete: if false;
+      allow read: if true;
     }
 
-    /**
-     * @description Real-time operational data for trains. High-frequency read collection.
-     * @path /trainRuns/{trainRunId}
-     * @allow (read) All authenticated users to see live crowd levels and ETAs.
-     * @deny (write) Any client-side modifications (data managed by backend).
-     * @principle Public Read with Restricted Writes.
-     */
     match /trainRuns/{trainRunId} {
-      allow get, list: if isSignedIn();
-      allow create, update, delete: if false;
+      allow read: if true;
     }
 
-    /**
-     * @description Historical and static travel segments used for route calculations.
-     * @path /routeSegments/{routeSegmentId}
-     * @allow (read) All authenticated users.
-     * @deny (write) Any client-side modifications.
-     * @principle Public Read with Restricted Writes.
-     */
-    match /routeSegments/{routeSegmentId} {
-      allow get, list: if isSignedIn();
-      allow create, update, delete: if false;
-    }
-
-    /**
-     * @description Global definitions for gamification challenges.
-     * @path /challenges/{challengeId}
-     * @allow (read) All authenticated users to view available challenges.
-     * @deny (write) Any client-side modifications.
-     * @principle Public Read with Restricted Writes.
-     */
     match /challenges/{challengeId} {
-      allow get, list: if isSignedIn();
-      allow create, update, delete: if false;
+      allow read: if true;
     }
 
-    /**
-     * @description Global definitions for virtual badges and rewards.
-     * @path /badges/{badgeId}
-     * @allow (read) All authenticated users.
-     * @deny (write) Any client-side modifications.
-     * @principle Public Read with Restricted Writes.
-     */
     match /badges/{badgeId} {
-      allow get, list: if isSignedIn();
-      allow create, update, delete: if false;
+      allow read: if true;
     }
   }
 }
