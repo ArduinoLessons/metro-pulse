@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useState, useEffect } from 'react';
@@ -15,7 +14,7 @@ import { optimizedAlternativeRouteSuggestion, type OptimizedAlternativeRouteSugg
 import type { PriorityLevel, SpecialCategory } from '@/app/lib/metro-data';
 import { calculateSCI, getComfortLevel } from '@/app/lib/metro-utils';
 import { Card, CardContent } from '@/components/ui/card';
-import { MapPin, ArrowRight, Info, Sparkles, Navigation, LogOut, ShieldCheck } from 'lucide-react';
+import { MapPin, ArrowRight, Info, Sparkles, Navigation, LogOut, ShieldCheck, ChevronLeft } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useUser, useFirestore, useMemoFirebase, useDoc, useAuth } from '@/firebase';
 import { doc, getDocs, collection, query, where } from 'firebase/firestore';
@@ -51,6 +50,8 @@ function MetroPulseApp() {
       if (window.location.hash === '#admin') {
         setShowAdminOverride(true);
         setActiveTab('admin');
+      } else {
+        setShowAdminOverride(false);
       }
     };
     handleHashChange();
@@ -71,7 +72,6 @@ function MetroPulseApp() {
         adminCongestion = querySnapshot.docs[0].data().manualCongestionLevel;
       }
 
-      // SCI Calculation applying your formula: SCI = (U_active * alpha) - (T_wait * beta) + (L_overlap * gamma)
       const mockActiveUsers = adminCongestion === 'high' ? 50 : adminCongestion === 'low' ? 5 : 20;
       const mockWaitTime = Math.floor(Math.random() * 5) + 2;
       const mockOverlap = (from === '28 May' || to === '28 May') ? 9 : 3;
@@ -79,7 +79,6 @@ function MetroPulseApp() {
       const score = calculateSCI(mockActiveUsers, mockWaitTime, mockOverlap);
       setSciScore(score);
 
-      // AI Flows with category awareness
       const [guidanceResult, alternativeResult, offlineResult] = await Promise.all([
         realtimeCrowdGuidance({
           currentStation: from,
@@ -139,16 +138,18 @@ function MetroPulseApp() {
 
   if (isUserLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <div className="flex flex-col items-center gap-4">
-          <div className="w-12 h-12 border-4 border-primary/20 border-t-primary rounded-full animate-spin" />
-          <p className="text-sm font-bold text-slate-400 uppercase tracking-widest">Yüklənir...</p>
+      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-900">
+        <div className="relative">
+          <div className="w-24 h-24 border-4 border-accent/20 border-t-accent rounded-full animate-spin" />
+          <div className="absolute inset-0 flex items-center justify-center">
+             <Navigation className="w-8 h-8 text-accent animate-pulse rotate-45" />
+          </div>
         </div>
+        <p className="mt-8 text-[10px] font-black text-white/40 uppercase tracking-[0.5em] animate-pulse">Initializing Systems...</p>
       </div>
     );
   }
 
-  // Allow bypass of login for admin override to make it easy for pitch
   if (!user && !showAdminOverride) {
     return <AuthScreen />;
   }
@@ -157,24 +158,32 @@ function MetroPulseApp() {
 
   return (
     <AppShell activeTab={activeTab} setActiveTab={setActiveTab} points={userProfile?.currentPoints || 0}>
-      <div className="pb-10">
-        <div className="flex justify-between items-center mb-4">
-          {isAdmin && (
+      <div className="space-y-6 pb-20">
+        <div className="flex justify-between items-center">
+          {activeTab !== 'plan' && (
             <button 
-              onClick={() => setActiveTab('admin')}
-              className={`flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest transition-colors ${activeTab === 'admin' ? 'text-primary' : 'text-slate-400'}`}
+              onClick={() => setActiveTab('plan')}
+              className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-slate-400 hover:text-primary transition-colors"
             >
-              <ShieldCheck className="w-3 h-3" /> Admin Panel
+              <ChevronLeft className="w-3.5 h-3.5" /> Geri Qayıt
             </button>
           )}
-          {user && (
+          <div className="flex items-center gap-4 ml-auto">
+            {isAdmin && (
+              <button 
+                onClick={() => setActiveTab('admin')}
+                className={`flex items-center gap-2 text-[10px] font-black uppercase tracking-widest transition-all px-3 py-1 rounded-full ${activeTab === 'admin' ? 'bg-primary text-white' : 'text-slate-400 hover:bg-slate-100'}`}
+              >
+                <ShieldCheck className="w-3.5 h-3.5" /> Admin
+              </button>
+            )}
             <button 
               onClick={() => auth.signOut()}
-              className="flex items-center gap-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest hover:text-red-500 transition-colors ml-auto"
+              className="text-[10px] font-black text-slate-400 uppercase tracking-widest hover:text-red-500 transition-colors"
             >
-              <LogOut className="w-3 h-3" /> Çıxış
+              <LogOut className="w-3.5 h-3.5" />
             </button>
-          )}
+          </div>
         </div>
 
         {activeTab === 'plan' && (
@@ -186,81 +195,86 @@ function MetroPulseApp() {
         )}
 
         {activeTab === 'map' && (
-          <div className="space-y-6 animate-in fade-in duration-500">
+          <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
             {route && (
-              <div className="flex items-center gap-3 bg-white p-4 rounded-3xl shadow-sm border border-slate-100">
-                <div className="p-3 bg-primary/10 rounded-2xl">
-                  <Navigation className="w-5 h-5 text-primary" />
-                </div>
-                <div className="flex-1 overflow-hidden">
-                  <div className="flex items-center gap-2 overflow-hidden whitespace-nowrap">
-                    <span className="font-headline font-bold text-slate-800 text-sm">{route.from}</span>
-                    <ArrowRight className="w-3 h-3 text-slate-400 flex-shrink-0" />
-                    <span className="font-headline font-bold text-slate-800 text-sm truncate">{route.to}</span>
+              <Card className="border-none shadow-2xl bg-white rounded-[2rem] overflow-hidden">
+                <CardContent className="p-6 flex items-center gap-5">
+                  <div className="p-4 bg-primary/10 rounded-2xl shadow-inner">
+                    <Navigation className="w-6 h-6 text-primary rotate-45" />
                   </div>
-                  <div className="flex items-center gap-1.5 mt-0.5">
-                    <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">
-                      {route.category !== 'none' ? `Status: ${route.category}` : 'Standart'}
-                    </span>
-                    <div className="w-1 h-1 rounded-full bg-slate-200" />
-                    {comfort && (
-                      <span className={`text-[9px] font-bold uppercase tracking-widest ${comfort.color}`}>
-                        {comfort.label} ({Math.round(sciScore!)}%)
-                      </span>
-                    )}
+                  <div className="flex-1 space-y-1">
+                    <div className="flex items-center gap-3">
+                      <span className="font-headline font-black text-slate-800 text-lg tracking-tight">{route.from}</span>
+                      <ArrowRight className="w-4 h-4 text-slate-300" />
+                      <span className="font-headline font-black text-slate-800 text-lg tracking-tight">{route.to}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <div className="px-2 py-0.5 bg-slate-100 rounded-md">
+                        <span className="text-[9px] font-black text-slate-500 uppercase tracking-tighter">
+                          {route.category !== 'none' ? route.category : 'Standard'}
+                        </span>
+                      </div>
+                      {comfort && (
+                        <div className={cn("px-2 py-0.5 rounded-md", comfort.bg)}>
+                          <span className={cn("text-[9px] font-black uppercase tracking-tighter", comfort.color)}>
+                            {comfort.label} ({Math.round(sciScore!)}%)
+                          </span>
+                        </div>
+                      )}
+                    </div>
                   </div>
-                </div>
-              </div>
+                </CardContent>
+              </Card>
             )}
 
             {guidance ? (
               <LiveGuidance guidance={guidance} onFollow={handleFollowRecommendation} />
             ) : (
-              <Card className="border-dashed bg-slate-50/50 border-2 border-slate-200">
-                <CardContent className="p-12 flex flex-col items-center text-center gap-5">
-                  <div className="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center">
-                    <Info className="w-8 h-8 text-slate-300" />
-                  </div>
-                  <div className="space-y-2">
-                    <h3 className="font-headline font-bold text-slate-600 text-lg">Marşrut tapılmadı</h3>
-                    <p className="text-sm text-slate-400 leading-relaxed">Səfərinizi planlayaraq AI-nın sizə kömək etməsinə icazə verin.</p>
-                  </div>
-                  <button 
-                    onClick={() => setActiveTab('plan')}
-                    className="bg-primary text-white px-6 py-2 rounded-xl text-xs font-bold shadow-lg shadow-primary/20 transition-transform active:scale-95"
-                  >
-                    Marşrut Qur
-                  </button>
-                </CardContent>
-              </Card>
+              <div className="py-20 text-center space-y-6">
+                <div className="w-24 h-24 bg-slate-100 rounded-[2.5rem] flex items-center justify-center mx-auto shadow-inner">
+                  <Info className="w-10 h-10 text-slate-300" />
+                </div>
+                <div className="space-y-2 px-10">
+                  <h3 className="font-headline font-black text-slate-800 text-xl tracking-tight">AI Analiz Gözlənilir</h3>
+                  <p className="text-sm text-slate-500 font-medium leading-relaxed">Səyahət planınızı daxil edin və süni intellekt sizə ən rahat yolu göstərsin.</p>
+                </div>
+                <Button 
+                  onClick={() => setActiveTab('plan')}
+                  className="bg-primary text-white px-8 py-6 rounded-2xl font-black uppercase tracking-widest text-xs shadow-xl shadow-primary/20"
+                >
+                  Yolunu Planla
+                </Button>
+              </div>
             )}
 
             {alternatives && alternatives.suggestions.length > 0 && (
-              <div className="space-y-4 pt-2">
-                <div className="flex items-center gap-2 px-1">
-                  <Sparkles className="w-4 h-4 text-primary" />
-                  <h3 className="font-headline font-bold text-slate-700">Alternativ Seçimlər</h3>
+              <div className="space-y-5 pt-4">
+                <div className="flex items-center gap-3 px-1">
+                  <Sparkles className="w-5 h-5 text-accent animate-pulse" />
+                  <h3 className="font-headline font-black text-2xl text-slate-900 tracking-tight italic uppercase">Alternativ.Engine</h3>
                 </div>
-                <div className="space-y-3">
+                <div className="space-y-4">
                   {alternatives.suggestions.map((s, idx) => (
-                    <Card key={idx} className="border-none shadow-md bg-white group cursor-pointer overflow-hidden">
-                      <CardContent className="p-4 flex gap-4">
-                        <div className="bg-slate-50 p-4 rounded-2xl h-fit">
-                          {s.type === 'route' ? <MapPin className="w-5 h-5 text-slate-600" /> : <Navigation className="w-5 h-5 text-slate-600" />}
+                    <Card key={idx} className="border-none shadow-xl bg-white rounded-[2rem] group hover:translate-x-1 transition-all duration-300 cursor-pointer overflow-hidden">
+                      <CardContent className="p-6 flex gap-5">
+                        <div className="bg-slate-50 p-4 rounded-2xl shadow-inner group-hover:bg-primary/5 transition-colors">
+                          {s.type === 'route' ? <MapPin className="w-6 h-6 text-slate-400 group-hover:text-primary transition-colors" /> : <Navigation className="w-6 h-6 text-slate-400 group-hover:text-primary transition-colors" />}
                         </div>
-                        <div className="flex-1 space-y-1.5">
+                        <div className="flex-1 space-y-2">
                           <div className="flex items-center justify-between">
-                            <span className="text-[9px] font-bold text-primary uppercase tracking-[0.2em]">
-                              {s.type === 'route' ? 'Marşrut' : 'Vaxt'}
+                            <span className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">
+                              {s.type === 'route' ? 'Dinamik Marşrut' : 'Zaman Sürüşməsi'}
                             </span>
-                            <span className="text-[10px] font-bold text-emerald-600 px-2 py-0.5 bg-emerald-50 rounded-full">
-                              {s.timeImpact}
-                            </span>
+                            <div className="bg-emerald-50 px-2 py-0.5 rounded-md">
+                              <span className="text-[10px] font-black text-emerald-600 uppercase tracking-tighter">
+                                {s.timeImpact}
+                              </span>
+                            </div>
                           </div>
-                          <p className="text-sm font-bold text-slate-800 leading-snug">
+                          <p className="text-base font-bold text-slate-800 leading-snug">
                             {s.type === 'route' ? (s as any).description : `Optimal: ${(s as any).suggestedTime}`}
                           </p>
-                          <p className="text-[11px] text-slate-500 leading-relaxed">
+                          <p className="text-xs text-slate-500 font-medium italic">
                             {s.congestionImpact}
                           </p>
                         </div>
@@ -278,18 +292,24 @@ function MetroPulseApp() {
         )}
 
         {activeTab === 'offline' && (
-          <div className="space-y-6 animate-in fade-in duration-500">
+          <div className="animate-in fade-in slide-in-from-bottom-4 duration-700">
             {offlinePred ? (
               <OfflineCard prediction={offlinePred} />
             ) : (
-              <div className="text-center py-24 space-y-6">
-                <div className="w-24 h-24 bg-slate-100 rounded-full flex items-center justify-center mx-auto">
-                  <Info className="w-12 h-12 text-slate-300" />
+              <div className="text-center py-24 space-y-8">
+                <div className="w-24 h-24 bg-slate-900 rounded-[2.5rem] flex items-center justify-center mx-auto shadow-2xl animate-float">
+                  <WifiOff className="w-10 h-10 text-white" />
                 </div>
-                <div className="space-y-2">
-                  <h3 className="font-headline font-bold text-slate-600">Keşlənməyib</h3>
-                  <p className="text-slate-400 text-sm max-w-[240px] mx-auto leading-relaxed">Oflayn rejim üçün öncədən marşrut qurulmalıdır.</p>
+                <div className="space-y-3 px-10">
+                  <h3 className="font-headline font-black text-slate-900 text-2xl tracking-tight uppercase italic">Offline.Cache</h3>
+                  <p className="text-slate-500 text-sm font-medium leading-relaxed">İnternet kəsildikdə istifadə etmək üçün marşrutlar əvvəlcədən keşlənməlidir.</p>
                 </div>
+                <Button 
+                  onClick={() => setActiveTab('plan')}
+                  className="bg-slate-900 text-white px-8 py-6 rounded-2xl font-black uppercase tracking-widest text-xs"
+                >
+                  Marşrut Qur
+                </Button>
               </div>
             )}
           </div>

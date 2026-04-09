@@ -1,10 +1,9 @@
-
 "use client";
 
 import React from 'react';
 import type { RealtimeCrowdGuidanceOutput } from '@/ai/flows/realtime-crowd-guidance-flow';
 import { Card, CardContent } from '@/components/ui/card';
-import { Train, Info, AlertTriangle, CheckCircle2, Users, ArrowRightCircle, Sparkles } from 'lucide-react';
+import { Train, Info, AlertTriangle, CheckCircle2, Users, ArrowRightCircle, Sparkles, Navigation2 } from 'lucide-react';
 import { WagonMap } from './WagonMap';
 import { cn } from '@/lib/utils';
 
@@ -15,94 +14,99 @@ interface LiveGuidanceProps {
 
 export function LiveGuidance({ guidance, onFollow }: LiveGuidanceProps) {
   const isWait = guidance.recommendation === 'Wait for the next train';
-
-  // Extract crowding string for the map component
-  // Example expected: "wagon 1: crowded, wagon 2: empty, wagon 3: moderately crowded"
-  // Default mock if logic is more complex
   const wagonData = "Wagon 1: Full, Wagon 2: Moderate, Wagon 3: Near Empty, Wagon 4: Moderate, Wagon 5: Empty";
 
   return (
-    <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
+    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-6 duration-1000">
       <Card className={cn(
-        "border-none shadow-xl overflow-hidden relative",
-        isWait ? "bg-gradient-to-br from-orange-50 to-white" : "bg-gradient-to-br from-emerald-50 to-white"
+        "border-none shadow-[0_30px_60px_-15px_rgba(0,0,0,0.1)] overflow-hidden relative rounded-[2.5rem]",
+        isWait ? "bg-slate-900 text-white" : "bg-white"
       )}>
-        <div className="absolute top-0 right-0 p-4 opacity-10">
-          <Sparkles className={cn("w-16 h-16", isWait ? "text-orange-600" : "text-emerald-600")} />
-        </div>
-        
-        <CardContent className="p-6 space-y-6 relative z-10">
-          <div className="flex items-start justify-between">
-            <div className="space-y-2">
-              <div className="flex items-center gap-2">
-                <div className={cn(
-                  "p-2 rounded-xl shadow-sm",
-                  isWait ? "bg-orange-600 text-white" : "bg-emerald-600 text-white"
-                )}>
-                  {isWait ? (
-                    <AlertTriangle className="w-6 h-6" />
-                  ) : (
-                    <CheckCircle2 className="w-6 h-6" />
-                  )}
-                </div>
-                <h3 className="text-2xl font-headline font-bold text-slate-800">
-                  {guidance.recommendation}
-                </h3>
-              </div>
-              <p className="text-sm text-slate-600 font-medium leading-relaxed max-w-[90%]">
-                {guidance.reasoning}
-              </p>
+        {/* Dynamic header for recommendation */}
+        <div className={cn(
+          "px-8 py-10 text-center space-y-4",
+          isWait ? "bg-orange-600" : "bg-primary"
+        )}>
+          <div className="flex justify-center">
+            <div className="bg-white/20 backdrop-blur-md p-4 rounded-[2rem] border border-white/30 animate-float">
+              {isWait ? <AlertTriangle className="w-10 h-10 text-white" /> : <Navigation2 className="w-10 h-10 text-white rotate-45" />}
             </div>
           </div>
-
+          <h3 className="text-3xl font-headline font-black text-white tracking-tighter uppercase">
+            {guidance.recommendation}
+          </h3>
+          <p className="text-white/80 text-sm font-medium leading-relaxed px-4">
+            {guidance.reasoning}
+          </p>
+        </div>
+        
+        <CardContent className="p-8 space-y-8">
           {!isWait && (
-            <div className="space-y-6 animate-in fade-in slide-in-from-top-2 duration-700 delay-150">
-              <WagonMap 
-                crowdingData={wagonData} 
-                suggestedWagon={guidance.wagonSuggestion} 
-              />
+            <div className="space-y-8 animate-in fade-in slide-in-from-top-4 duration-700">
+              <div className="space-y-4">
+                 <div className="flex items-center justify-between px-1">
+                    <span className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">Strateji Plan</span>
+                    <div className="flex items-center gap-1.5">
+                      <div className="w-1.5 h-1.5 rounded-full bg-accent animate-ping" />
+                      <span className="text-[10px] font-bold text-accent uppercase">Live Analysis</span>
+                    </div>
+                 </div>
+                 <WagonMap 
+                  crowdingData={wagonData} 
+                  suggestedWagon={guidance.wagonSuggestion} 
+                />
+              </div>
               
-              <div className="bg-white/90 backdrop-blur rounded-2xl p-4 border border-emerald-100 shadow-sm flex gap-4 items-center">
-                <div className="bg-emerald-100 text-emerald-600 p-3 rounded-xl flex-shrink-0">
-                  <Train className="w-6 h-6" />
+              <Card className="bg-slate-50 border-none rounded-3xl p-5 flex gap-5 items-center">
+                <div className="bg-primary/10 text-primary p-4 rounded-2xl flex-shrink-0 shadow-inner">
+                  <Sparkles className="w-6 h-6" />
+                </div>
+                <div className="space-y-0.5">
+                  <span className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">AI Tövsiyəsi</span>
+                  <p className="text-sm font-bold text-slate-800 leading-tight">{guidance.wagonSuggestion}</p>
+                </div>
+              </Card>
+            </div>
+          )}
+
+          {isWait && (
+            <div className="space-y-6">
+               <div className="bg-white/5 border border-white/10 rounded-3xl p-6 flex gap-5 items-center animate-pulse">
+                <div className="bg-white/10 text-white p-4 rounded-2xl flex-shrink-0">
+                  <Users className="w-6 h-6" />
                 </div>
                 <div>
-                  <span className="text-[10px] font-bold text-emerald-700 uppercase tracking-widest block mb-0.5">Personalized Tip</span>
-                  <p className="text-sm font-semibold text-emerald-900 leading-tight">{guidance.wagonSuggestion}</p>
+                  <span className="text-[10px] font-black text-white/50 uppercase tracking-[0.2em] block mb-1">Növbəti Qatar (3 dəq)</span>
+                  <p className="text-sm font-bold text-white leading-tight">{guidance.predictedCrowdingNextTrain}</p>
                 </div>
               </div>
-            </div>
-          )}
-
-          {isWait && guidance.predictedCrowdingNextTrain && (
-            <div className="bg-white/90 backdrop-blur rounded-2xl p-4 border border-orange-100 shadow-sm flex gap-4 items-center animate-in fade-in slide-in-from-top-2 duration-700 delay-150">
-              <div className="bg-orange-100 text-orange-600 p-3 rounded-xl flex-shrink-0">
-                <Users className="w-6 h-6" />
-              </div>
-              <div>
-                <span className="text-[10px] font-bold text-orange-700 uppercase tracking-widest block mb-0.5">Next Train (in 3m)</span>
-                <p className="text-sm font-semibold text-orange-900 leading-tight">{guidance.predictedCrowdingNextTrain}</p>
+              <div className="p-4 rounded-2xl bg-orange-500/10 border border-orange-500/20 text-center">
+                <p className="text-[10px] font-bold text-orange-400 uppercase tracking-widest leading-relaxed">
+                  Gözləmək sizin SCI (Comfort Index) balınızı <span className="text-white">+24%</span> artıracaq.
+                </p>
               </div>
             </div>
           )}
 
-          <button 
+          <Button 
             onClick={onFollow}
             className={cn(
-              "w-full flex items-center justify-center gap-2 py-4 rounded-2xl font-bold transition-all transform active:scale-95 shadow-lg",
-              isWait ? "bg-orange-600 text-white hover:bg-orange-700 shadow-orange-200" : "bg-emerald-600 text-white hover:bg-emerald-700 shadow-emerald-200"
+              "w-full h-16 rounded-[2rem] text-lg font-black transition-all transform hover:scale-[1.02] active:scale-[0.95] shadow-2xl group",
+              isWait ? "bg-white text-slate-900 hover:bg-slate-100" : "bg-slate-900 text-white hover:bg-slate-800"
             )}
           >
-            <span>Confirm & Earn +50 pts</span>
-            <ArrowRightCircle className="w-5 h-5" />
-          </button>
+            <span className="uppercase tracking-widest text-sm">Təsdiq Et & +50 XP</span>
+            <ArrowRightCircle className="w-5 h-5 ml-3 group-hover:translate-x-1 transition-transform" />
+          </Button>
         </CardContent>
       </Card>
 
-      <div className="flex items-center gap-3 bg-primary/5 p-4 rounded-2xl border border-primary/10">
-        <Sparkles className="w-5 h-5 text-primary flex-shrink-0" />
-        <p className="text-xs text-primary font-bold">
-          Smart Choice! Choosing less crowded zones reduces overall wait times for everyone.
+      <div className="flex items-center gap-4 bg-accent/5 p-6 rounded-[2rem] border border-accent/10 shadow-sm">
+        <div className="bg-accent/20 p-2 rounded-xl">
+          <Sparkles className="w-5 h-5 text-accent" />
+        </div>
+        <p className="text-xs text-slate-700 font-bold leading-relaxed">
+          <span className="text-accent">Ağıllı Seçim!</span> Az sıxlıqlı zonaları seçməklə siz bütün şəhərin metro ritmini optimallaşdırırsınız.
         </p>
       </div>
     </div>
