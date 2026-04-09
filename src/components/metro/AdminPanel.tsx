@@ -10,9 +10,10 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { Train, Clock, Users, Save, Database, Camera, Radio, Activity, Terminal, ShieldAlert } from 'lucide-react';
+import { Train, Clock, Users, Save, Database, Camera, Radio, Activity, Terminal, ShieldAlert, Cpu, Info, Zap } from 'lucide-react';
 import { useMemoFirebase } from '@/firebase/provider';
 import { cn } from '@/lib/utils';
+import { SCI_CONSTANTS } from '@/app/lib/metro-utils';
 
 export function AdminPanel() {
   const db = useFirestore();
@@ -56,6 +57,55 @@ export function AdminPanel() {
         <h2 className="text-3xl font-headline font-black text-slate-900 tracking-tight italic">Control.Center</h2>
       </div>
 
+      {/* SCI Formula Section - Pitch Essential */}
+      <Card className="border-none shadow-2xl bg-white overflow-hidden rounded-[2.5rem] border-2 border-primary/5">
+        <CardHeader className="bg-primary/5 pb-4">
+          <div className="flex items-center gap-3">
+             <div className="p-2 bg-primary text-white rounded-xl">
+               <Cpu className="w-5 h-5" />
+             </div>
+             <div>
+               <CardTitle className="text-xl font-headline font-black tracking-tight uppercase italic">Formula.Engine</CardTitle>
+               <CardDescription className="text-[10px] font-black text-primary uppercase tracking-widest">Passenger Comfort Index (SCI)</CardDescription>
+             </div>
+          </div>
+        </CardHeader>
+        <CardContent className="p-8 space-y-6">
+          <div className="bg-slate-900 rounded-3xl p-8 text-center shadow-inner relative overflow-hidden group">
+            <div className="absolute top-0 right-0 p-4 opacity-10">
+               <Zap className="w-20 h-20 text-accent" />
+            </div>
+            <p className="text-2xl md:text-3xl font-mono font-black text-white tracking-tighter leading-none italic">
+              SCI = (U<sub className="text-xs opacity-50">active</sub> × {SCI_CONSTANTS.ALPHA}) - (T<sub className="text-xs opacity-50">wait</sub> × {SCI_CONSTANTS.BETA}) + (L<sub className="text-xs opacity-50">overlap</sub> × {SCI_CONSTANTS.GAMMA})
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4">
+            <div className="flex items-start gap-4 p-4 rounded-2xl bg-slate-50 border border-slate-100">
+               <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0 text-primary font-black">U</div>
+               <div>
+                  <p className="text-xs font-black text-slate-800 uppercase tracking-tight">Aktiv İstifadəçi (U_active)</p>
+                  <p className="text-[11px] text-slate-500 font-medium">Hal-hazırda həmin marşrutda olan və tətbiqi istifadə edən sərnişinlərin çəkisi ({SCI_CONSTANTS.ALPHA}).</p>
+               </div>
+            </div>
+            <div className="flex items-start gap-4 p-4 rounded-2xl bg-slate-50 border border-slate-100">
+               <div className="w-8 h-8 rounded-full bg-orange-500/10 flex items-center justify-center shrink-0 text-orange-500 font-black">T</div>
+               <div>
+                  <p className="text-xs font-black text-slate-800 uppercase tracking-tight">Gözləmə Zamanı (T_wait)</p>
+                  <p className="text-[11px] text-slate-500 font-medium">Qatarın gəlmə intervalı artdıqca sərnişin komfortunun azalma dərəcəsi ({SCI_CONSTANTS.BETA}).</p>
+               </div>
+            </div>
+            <div className="flex items-start gap-4 p-4 rounded-2xl bg-slate-50 border border-slate-100">
+               <div className="w-8 h-8 rounded-full bg-accent/10 flex items-center justify-center shrink-0 text-accent font-black">L</div>
+               <div>
+                  <p className="text-xs font-black text-slate-800 uppercase tracking-tight">Kəsişmə Yükü (L_overlap)</p>
+                  <p className="text-[11px] text-slate-500 font-medium">Qırmızı və Yaşıl xətlərin birləşdiyi stansiyalardakı (məs: 28 May) əlavə sıxlıq çəkisi ({SCI_CONSTANTS.GAMMA}).</p>
+               </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
       {/* IoT Status Card - Pitch Optimized */}
       <Card className="border-none shadow-2xl bg-slate-900 text-white overflow-hidden rounded-[2.5rem] relative">
         <div className="absolute top-0 right-0 p-8 opacity-20 pointer-events-none">
@@ -67,7 +117,7 @@ export function AdminPanel() {
               <Camera className="w-8 h-8 text-accent animate-float" />
             </div>
             <div>
-              <h4 className="font-headline font-black text-xl tracking-tight uppercase">IoT Edge Node: ESP32-CAM</h4>
+              <h4 className="font-headline font-black text-xl tracking-tight uppercase italic">IoT Edge Node: ESP32-CAM</h4>
               <div className="flex items-center gap-2">
                  <div className="w-2 h-2 rounded-full bg-accent animate-ping" />
                  <span className="text-[10px] text-accent font-black uppercase tracking-[0.2em]">Live Stream Active</span>
@@ -165,15 +215,15 @@ export function AdminPanel() {
       </Card>
 
       <div className="space-y-4">
-        <h3 className="font-headline font-black text-lg text-slate-800 flex items-center gap-3 px-1 uppercase tracking-tight">
+        <h3 className="font-headline font-black text-lg text-slate-800 flex items-center gap-3 px-1 uppercase tracking-tight italic">
           <Activity className="w-5 h-5 text-primary" /> Live Log
         </h3>
         <div className="space-y-3">
           {schedules?.map(s => (
-            <Card key={s.id} className="border-none shadow-lg bg-white rounded-3xl p-5 flex items-center justify-between group hover:translate-x-1 transition-transform cursor-pointer">
+            <Card key={s.id} className="border-none shadow-lg bg-white rounded-3xl p-5 flex items-center justify-between group hover:translate-x-1 transition-transform cursor-pointer overflow-hidden relative">
               <div className="flex items-center gap-4">
                 {s.source === "ESP32-CAM" ? (
-                  <div className="p-4 bg-accent/10 rounded-2xl shadow-inner">
+                  <div className="p-4 bg-accent/10 rounded-2xl shadow-inner relative overflow-hidden">
                     <Camera className="w-6 h-6 text-accent" />
                   </div>
                 ) : (
@@ -182,9 +232,9 @@ export function AdminPanel() {
                   </div>
                 )}
                 <div className="space-y-0.5">
-                  <p className="font-black text-lg text-slate-800 tracking-tight">{s.stationId}</p>
-                  <p className="text-[10px] text-slate-400 font-black uppercase tracking-[0.1em]">
-                    {s.timeInterval} {s.detectedCount ? `• ${s.detectedCount} OBJ DETECTED` : `• ${s.frequencyMinutes} MIN INTERVAL`}
+                  <p className="font-black text-lg text-slate-800 tracking-tight leading-none">{s.stationId}</p>
+                  <p className="text-[10px] text-slate-400 font-black uppercase tracking-[0.1em] flex items-center gap-2">
+                    {s.timeInterval} {s.detectedCount ? <><span className="w-1 h-1 rounded-full bg-accent" /> {s.detectedCount} OBJ DETECTED</> : <><span className="w-1 h-1 rounded-full bg-slate-300" /> {s.frequencyMinutes} MIN INTERVAL</>}
                   </p>
                 </div>
               </div>
