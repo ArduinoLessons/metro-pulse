@@ -1,22 +1,24 @@
+
 "use client";
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import { AppShell } from '@/components/metro/AppShell';
 import { RoutePlanner } from '@/components/metro/RoutePlanner';
 import { LiveGuidance } from '@/components/metro/LiveGuidance';
 import { OfflineCard } from '@/components/metro/OfflineCard';
 import { GamificationHub } from '@/components/metro/GamificationHub';
+import { AdminPanel } from '@/components/metro/AdminPanel';
 import { AuthScreen } from '@/components/auth/AuthScreen';
 import { realtimeCrowdGuidance, type RealtimeCrowdGuidanceOutput } from '@/ai/flows/realtime-crowd-guidance-flow';
 import { offlineCongestionPrediction, type OfflineCongestionPredictionOutput } from '@/ai/flows/offline-congestion-prediction-flow';
 import { optimizedAlternativeRouteSuggestion, type OptimizedAlternativeRouteSuggestionOutput } from '@/ai/flows/optimized-alternative-route-suggestion-flow';
-import type { PriorityLevel } from '@/app/lib/metro-data';
+import type { PriorityLevel, SpecialCategory } from '@/app/lib/metro-data';
 import { calculateSCI, getComfortLevel } from '@/app/lib/metro-utils';
 import { Card, CardContent } from '@/components/ui/card';
-import { MapPin, ArrowRight, Share2, Info, Sparkles, Navigation, LogOut } from 'lucide-react';
+import { MapPin, ArrowRight, Share2, Info, Sparkles, Navigation, LogOut, ShieldCheck } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useUser, useFirestore, useMemoFirebase, useDoc, useAuth } from '@/firebase';
-import { doc, setServerTimestamp } from 'firebase/firestore';
+import { doc, getDocs, collection, query, where } from 'firebase/firestore';
 import { updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { FirebaseClientProvider } from '@/firebase/client-provider';
 
@@ -26,7 +28,7 @@ function MetroPulseApp() {
   const db = useFirestore();
   const auth = useAuth();
   
-  const [activeTab, setActiveTab] = useState<'map' | 'plan' | 'rewards' | 'offline'>('plan');
+  const [activeTab, setActiveTab] = useState<'map' | 'plan' | 'rewards' | 'offline' | 'admin'>('plan');
   const [loading, setLoading] = useState(false);
 
   // State for guidance data
@@ -36,21 +38,30 @@ function MetroPulseApp() {
   const [sciScore, setSciScore] = useState<number | null>(null);
 
   // User input state
-  const [route, setRoute] = useState<{from: string, to: string, priority: PriorityLevel} | null>(null);
+  const [route, setRoute] = useState<{from: string, to: string, priority: PriorityLevel, category: SpecialCategory} | null>(null);
 
   // User Profile from Firestore
   const userDocRef = useMemoFirebase(() => user ? doc(db, 'users', user.uid) : null, [db, user]);
   const { data: userProfile } = useDoc(userDocRef);
 
-  const handlePlanRoute = async (from: string, to: string, priority: PriorityLevel) => {
+  const handlePlanRoute = async (from: string, to: string, priority: PriorityLevel, category: SpecialCategory) => {
     setLoading(true);
-    setRoute({ from, to, priority });
+    setRoute({ from, to, priority, category });
 
     try {
-      // SCI Hesablanması (Simulyasiya edilmiş datalarla)
-      const mockActiveUsers = Math.floor(Math.random() * 20) + 5;
-      const mockWaitTime = Math.floor(Math.random() * 8) + 1;
-      const mockOverlap = (from === '28 May' || to === '28 May') ? 8 : 2;
+      // Admin tərəfindən daxil edilən cədvəl datasını yoxla (Simulyasiya)
+      const schedulesRef = collection(db, 'schedules');
+      const q = query(schedulesRef, where("stationId", "==", from));
+      const querySnapshot = await getDocs(q);
+      let adminCongestion = "medium";
+      if (!querySnapshot.empty) {
+        adminCongestion = querySnapshot.docs[0].data().manualCongestionLevel;
+      }
+
+      // SCI Hesablanması
+      const mockActiveUsers = adminCongestion === 'high' ? 50 : adminCongestion === 'low' ? 5 : 20;
+      const mockWaitTime = Math.floor(Math.random() * 5) + 2;
+      const mockOverlap = (from === '28 May' || to === '28 May') ? 9 : 3;
       
       const score = calculateSCI(mockActiveUsers, mockWaitTime, mockOverlap);
       setSciScore(score);
@@ -60,22 +71,22 @@ function MetroPulseApp() {
         realtimeCrowdGuidance({
           currentStation: from,
           destinationStation: to,
-          currentTrainCrowding: score > 60 ? "Çox sıx, 85% doluluq" : "Normal, 50% doluluq",
-          currentWagonCrowding: "Vaqon 1: Tam dolu, Vaqon 2: Orta, Vaqon 3: Boş",
+          currentTrainCrowding: adminCongestion === 'high' ? "Yüksək sıxlıq (AI kamera tərəfindən aşkarlandı)" : "Normal şərait",
+          currentWagonCrowding: category !== 'none' ? `Xüsusi kateqoriya (${category}) üçün uyğun vaqonlar: 2 və 4` : "Vaqon 2: Orta, Vaqon 4: Boş",
           priorityLevel: priority,
-          timeOfDay: "Pik saat"
+          timeOfDay: new Date().getHours() + ":00"
         }),
         optimizedAlternativeRouteSuggestion({
           startStation: from,
           destinationStation: to,
-          currentRouteCongestion: score > 70 ? "Yüksək sıxlıq" : "Normal hərəkət",
+          currentRouteCongestion: adminCongestion,
           priorityLevel: priority
         }),
         offlineCongestionPrediction({
           startStation: from,
           destinationStation: to,
           currentTime: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          currentDay: "Bazar ertəsi"
+          currentDay: "Bugün"
         })
       ]);
 
@@ -101,13 +112,12 @@ function MetroPulseApp() {
       const newPoints = (userProfile?.currentPoints || 0) + 50;
       updateDocumentNonBlocking(userDocRef, {
         currentPoints: newPoints,
-        lastRecommendationAdherenceDate: new Date().toISOString(),
         lastUpdated: new Date().toISOString()
       });
       
       toast({
-        title: "Təsir qeydə alındı!",
-        description: "Sıxlığı azaltdığınız üçün +50 xal qazandınız.",
+        title: "Sıxlığın azaldılması!",
+        description: "Tövsiyəyə əməl etdiyiniz üçün +50 xal qazandınız.",
       });
     }
   };
@@ -128,14 +138,23 @@ function MetroPulseApp() {
   }
 
   const comfort = sciScore !== null ? getComfortLevel(sciScore) : null;
+  const isAdmin = userProfile?.role === 'admin' || user.email === 'admin@metropulse.az';
 
   return (
     <AppShell activeTab={activeTab} setActiveTab={setActiveTab} points={userProfile?.currentPoints || 0}>
       <div className="pb-10">
-        <div className="flex justify-end mb-4">
+        <div className="flex justify-between items-center mb-4">
+          {isAdmin && (
+            <button 
+              onClick={() => setActiveTab('admin')}
+              className={`flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest transition-colors ${activeTab === 'admin' ? 'text-primary' : 'text-slate-400'}`}
+            >
+              <ShieldCheck className="w-3 h-3" /> Admin Panel
+            </button>
+          )}
           <button 
             onClick={() => auth.signOut()}
-            className="flex items-center gap-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest hover:text-red-500 transition-colors"
+            className="flex items-center gap-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest hover:text-red-500 transition-colors ml-auto"
           >
             <LogOut className="w-3 h-3" /> Çıxış
           </button>
@@ -143,6 +162,10 @@ function MetroPulseApp() {
 
         {activeTab === 'plan' && (
           <RoutePlanner onPlan={handlePlanRoute} isLoading={loading} />
+        )}
+
+        {activeTab === 'admin' && isAdmin && (
+          <AdminPanel />
         )}
 
         {activeTab === 'map' && (
@@ -159,7 +182,9 @@ function MetroPulseApp() {
                     <span className="font-headline font-bold text-slate-800 text-sm truncate">{route.to}</span>
                   </div>
                   <div className="flex items-center gap-1.5 mt-0.5">
-                    <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">{route.priority === 'urgent' ? 'Təcili' : route.priority === 'normal' ? 'Normal' : 'Rahat'}</span>
+                    <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">
+                      {route.category !== 'none' ? `Status: ${route.category}` : 'Standart'}
+                    </span>
                     <div className="w-1 h-1 rounded-full bg-slate-200" />
                     {comfort && (
                       <span className={`text-[9px] font-bold uppercase tracking-widest ${comfort.color}`}>
@@ -168,9 +193,6 @@ function MetroPulseApp() {
                     )}
                   </div>
                 </div>
-                <button className="p-2 hover:bg-slate-50 rounded-full transition-colors">
-                  <Share2 className="w-4 h-4 text-slate-400" />
-                </button>
               </div>
             )}
 
@@ -184,7 +206,7 @@ function MetroPulseApp() {
                   </div>
                   <div className="space-y-2">
                     <h3 className="font-headline font-bold text-slate-600 text-lg">Marşrut tapılmadı</h3>
-                    <p className="text-sm text-slate-400 leading-relaxed">Səfərinizi planlayaraq şəbəkə yükünün paylanmasına kömək edin.</p>
+                    <p className="text-sm text-slate-400 leading-relaxed">Səfərinizi planlayaraq AI-nın sizə kömək etməsinə icazə verin.</p>
                   </div>
                   <button 
                     onClick={() => setActiveTab('plan')}
@@ -204,24 +226,24 @@ function MetroPulseApp() {
                 </div>
                 <div className="space-y-3">
                   {alternatives.suggestions.map((s, idx) => (
-                    <Card key={idx} className="border-none shadow-md hover:shadow-lg transition-all bg-white group cursor-pointer overflow-hidden">
+                    <Card key={idx} className="border-none shadow-md bg-white group cursor-pointer overflow-hidden">
                       <CardContent className="p-4 flex gap-4">
-                        <div className="bg-slate-50 p-4 rounded-2xl h-fit group-hover:bg-primary/5 transition-colors">
+                        <div className="bg-slate-50 p-4 rounded-2xl h-fit">
                           {s.type === 'route' ? <MapPin className="w-5 h-5 text-slate-600" /> : <Navigation className="w-5 h-5 text-slate-600" />}
                         </div>
                         <div className="flex-1 space-y-1.5">
                           <div className="flex items-center justify-between">
                             <span className="text-[9px] font-bold text-primary uppercase tracking-[0.2em]">
-                              {s.type === 'route' ? 'Ağıllı Yol' : 'Daha Yaxşı Vaxt'}
+                              {s.type === 'route' ? 'Marşrut' : 'Vaxt'}
                             </span>
-                            <span className="text-[10px] font-bold text-emerald-600 px-2 py-0.5 bg-emerald-50 rounded-full border border-emerald-100">
+                            <span className="text-[10px] font-bold text-emerald-600 px-2 py-0.5 bg-emerald-50 rounded-full">
                               {s.timeImpact}
                             </span>
                           </div>
                           <p className="text-sm font-bold text-slate-800 leading-snug">
-                            {s.type === 'route' ? (s as any).description : `Optimal çıxış: ${(s as any).suggestedTime}`}
+                            {s.type === 'route' ? (s as any).description : `Optimal: ${(s as any).suggestedTime}`}
                           </p>
-                          <p className="text-[11px] text-slate-500 leading-relaxed line-clamp-2">
+                          <p className="text-[11px] text-slate-500 leading-relaxed">
                             {s.congestionImpact}
                           </p>
                         </div>
@@ -248,8 +270,8 @@ function MetroPulseApp() {
                   <Info className="w-12 h-12 text-slate-300" />
                 </div>
                 <div className="space-y-2">
-                  <h3 className="font-headline font-bold text-slate-600">Məlumat Keşlənməyib</h3>
-                  <p className="text-slate-400 text-sm max-w-[240px] mx-auto leading-relaxed">Oflayn rejim üçün onlayn ikən ən azı bir marşrut qurun.</p>
+                  <h3 className="font-headline font-bold text-slate-600">Keşlənməyib</h3>
+                  <p className="text-slate-400 text-sm max-w-[240px] mx-auto leading-relaxed">Oflayn rejim üçün öncədən marşrut qurulmalıdır.</p>
                 </div>
               </div>
             )}
