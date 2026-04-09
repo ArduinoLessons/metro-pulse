@@ -10,19 +10,21 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { Database, Save, Terminal, RotateCcw, Network, Cpu, Info, Zap, LayoutGrid, Activity, Camera, Radio } from 'lucide-react';
+import { Database, Save, Terminal, RotateCcw, Network, Cpu, Info, Zap, LayoutGrid, Activity, Camera, Radio, ArrowUpRight, ArrowDownRight } from 'lucide-react';
 import { useMemoFirebase } from '@/firebase/provider';
 import { cn } from '@/lib/utils';
 import { SCI_CONSTANTS } from '@/app/lib/metro-utils';
 
-const RED_LINE_STATIONS = [
+const SHARED_SECTION = [
   "Həzi Aslanov", "Əhmədli", "Xalqlar Dostluğu", "Neftçilər", "Qara Qarayev", 
-  "Koroğlu", "Ulduz", "Nəriman Nərimanov", "Gənclik", "28 May", "Sahil", "İçərişəhər"
+  "Koroğlu", "Ulduz", "Nəriman Nərimanov", "Gənclik", "28 May"
 ];
 
-const GREEN_LINE_STATIONS = [
-  "Dərnəgül", "Azadlıq Prospekti", "Nəsimi", "Memar Əcəmi", "20 Yanvar", 
-  "İnşaatçılar", "Elmlər Akademiyası", "Nizami", "28 May"
+const RED_FORK = ["Sahil", "İçərişəhər"];
+
+const GREEN_FORK = [
+  "Nizami", "Elmlər Akademiyası", "İnşaatçılar", "20 Yanvar", 
+  "Memar Əcəmi", "Nəsimi", "Azadlıq Prospekti", "Dərnəgül"
 ];
 
 export function AdminPanel() {
@@ -133,7 +135,7 @@ export function AdminPanel() {
         </Button>
       </div>
 
-      {/* Schematic Metro Map */}
+      {/* Schematic Metro Map: Parallel & Fork */}
       <Card className="border-none shadow-2xl bg-slate-950 text-white overflow-hidden rounded-[2.5rem]">
         <CardHeader className="bg-white/5 border-b border-white/5 pb-4">
           <div className="flex items-center gap-3">
@@ -142,68 +144,83 @@ export function AdminPanel() {
              </div>
              <div>
                <CardTitle className="text-xl font-headline font-black tracking-tight uppercase italic">Network.Status_Map</CardTitle>
-               <CardDescription className="text-[10px] font-black text-primary uppercase tracking-widest">Baku Metro Schematic Layout</CardDescription>
+               <CardDescription className="text-[10px] font-black text-primary uppercase tracking-widest">Baku Metro Shared & Fork Layout</CardDescription>
              </div>
           </div>
         </CardHeader>
         <CardContent className="p-8">
-          <div className="space-y-12">
+          <div className="relative space-y-16 py-10">
             
-            {/* Red Line Layout */}
-            <div className="relative pt-6">
-              <div className="absolute top-[38px] left-0 right-0 h-1 bg-red-600 rounded-full" />
-              <div className="flex justify-between items-center relative z-10">
-                {RED_LINE_STATIONS.map((station, idx) => (
-                  <div key={idx} className="flex flex-col items-center gap-4 group cursor-pointer">
-                    <div className={cn(
-                      "w-4 h-4 rounded-full border-4 border-slate-950 transition-all group-hover:scale-125",
-                      station === "28 May" ? "bg-white ring-4 ring-primary animate-pulse" : "bg-red-600"
-                    )} />
-                    <span className={cn(
-                      "text-[8px] font-black uppercase tracking-tighter whitespace-nowrap rotate-45 origin-left mt-2",
-                      station === "28 May" ? "text-primary" : "text-white/40 group-hover:text-white"
-                    )}>
-                      {station}
-                    </span>
-                  </div>
-                ))}
+            {/* Shared Parallel Section */}
+            <div className="flex items-center justify-between relative">
+              <div className="absolute top-[18px] left-0 right-0 h-1.5 bg-gradient-to-r from-red-600 to-emerald-600 rounded-full opacity-30" />
+              <div className="absolute top-[12px] left-0 right-0 h-[2px] bg-red-600 rounded-full" />
+              <div className="absolute top-[24px] left-0 right-0 h-[2px] bg-emerald-600 rounded-full" />
+              
+              {SHARED_SECTION.map((station, idx) => (
+                <div key={idx} className="flex flex-col items-center gap-6 group relative z-10">
+                  <div className={cn(
+                    "w-5 h-5 rounded-full border-4 border-slate-950 shadow-lg transition-all group-hover:scale-125 bg-white ring-2",
+                    station === "28 May" ? "ring-primary animate-pulse scale-125" : "ring-slate-700"
+                  )} />
+                  <span className={cn(
+                    "text-[8px] font-black uppercase tracking-tighter whitespace-nowrap rotate-45 origin-left mt-2",
+                    station === "28 May" ? "text-primary text-[10px]" : "text-white/40 group-hover:text-white"
+                  )}>
+                    {station}
+                  </span>
+                </div>
+              ))}
+
+              {/* Fork Arrows at 28 May */}
+              <div className="absolute -right-12 top-[18px] flex flex-col gap-8">
+                <ArrowUpRight className="w-6 h-6 text-red-600 animate-pulse" />
+                <ArrowDownRight className="w-6 h-6 text-emerald-600 animate-pulse" />
               </div>
             </div>
 
-            {/* Green Line Layout */}
-            <div className="relative pt-6">
-              <div className="absolute top-[38px] left-0 right-0 h-1 bg-emerald-600 rounded-full" />
-              <div className="flex justify-between items-center relative z-10">
-                {GREEN_LINE_STATIONS.map((station, idx) => (
-                  <div key={idx} className="flex flex-col items-center gap-4 group cursor-pointer">
-                    <div className={cn(
-                      "w-4 h-4 rounded-full border-4 border-slate-950 transition-all group-hover:scale-125",
-                      station === "28 May" ? "bg-white ring-4 ring-primary animate-pulse" : "bg-emerald-600"
-                    )} />
-                    <span className={cn(
-                      "text-[8px] font-black uppercase tracking-tighter whitespace-nowrap rotate-45 origin-left mt-2",
-                      station === "28 May" ? "text-primary" : "text-white/40 group-hover:text-white"
-                    )}>
-                      {station}
-                    </span>
-                  </div>
-                ))}
+            {/* Branches Section */}
+            <div className="grid grid-cols-2 gap-20 pt-10">
+              {/* Red Fork */}
+              <div className="relative space-y-8 pl-12 border-l-4 border-red-600/20 rounded-bl-3xl">
+                <span className="text-[10px] font-black text-red-500 uppercase tracking-widest block mb-4">Red Line Branch</span>
+                <div className="flex gap-12 items-center">
+                  {RED_FORK.map((station, idx) => (
+                    <div key={idx} className="flex flex-col items-center gap-4 group">
+                      <div className="w-4 h-4 rounded-full border-4 border-slate-950 bg-red-600 ring-2 ring-red-600/30" />
+                      <span className="text-[8px] font-black uppercase text-white/40 group-hover:text-white whitespace-nowrap">{station}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Green Fork */}
+              <div className="relative space-y-8 pl-12 border-l-4 border-emerald-600/20 rounded-bl-3xl">
+                <span className="text-[10px] font-black text-emerald-500 uppercase tracking-widest block mb-4">Green Line Branch</span>
+                <div className="flex overflow-x-auto no-scrollbar gap-12 items-center pb-4">
+                  {GREEN_FORK.map((station, idx) => (
+                    <div key={idx} className="flex flex-col items-center gap-4 group shrink-0">
+                      <div className="w-4 h-4 rounded-full border-4 border-slate-950 bg-emerald-600 ring-2 ring-emerald-600/30" />
+                      <span className="text-[8px] font-black uppercase text-white/40 group-hover:text-white whitespace-nowrap">{station}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
 
-            <div className="bg-white/5 p-4 rounded-2xl flex items-center justify-between border border-white/5">
+            <div className="bg-white/5 p-4 rounded-2xl flex items-center justify-between border border-white/5 mt-10">
               <div className="flex items-center gap-3">
                 <Info className="w-4 h-4 text-primary" />
-                <p className="text-[10px] text-white/40 font-bold uppercase tracking-widest italic">28 May qovşağı hər iki xəttin mərkəzi birləşmə nöqtəsidir.</p>
+                <p className="text-[10px] text-white/40 font-bold uppercase tracking-widest italic">H.Aslanov - 28 May arası hər iki xətt eyni yoldadır.</p>
               </div>
-              <div className="flex gap-4">
+              <div className="flex gap-6">
                 <div className="flex items-center gap-2">
                   <div className="w-2 h-2 rounded-full bg-red-600" />
-                  <span className="text-[9px] font-black text-white/30 uppercase">Red Line</span>
+                  <span className="text-[9px] font-black text-white/30 uppercase tracking-tighter">İçərişəhər İstiqaməti</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <div className="w-2 h-2 rounded-full bg-emerald-600" />
-                  <span className="text-[9px] font-black text-white/30 uppercase">Green Line</span>
+                  <span className="text-[9px] font-black text-white/30 uppercase tracking-tighter">Dərnəgül İstiqaməti</span>
                 </div>
               </div>
             </div>
@@ -350,7 +367,7 @@ export function AdminPanel() {
       </Card>
 
       <div className="space-y-4">
-        <h3 className="font-headline font-black text-lg text-slate-800 flex items-center gap-3 px-1 uppercase tracking-tight italic italic">
+        <h3 className="font-headline font-black text-lg text-slate-800 flex items-center gap-3 px-1 uppercase tracking-tight italic">
           <Activity className="w-5 h-5 text-primary" /> Live Log
         </h3>
         <div className="space-y-3">
