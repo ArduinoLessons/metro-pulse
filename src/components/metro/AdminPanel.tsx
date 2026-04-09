@@ -10,10 +10,22 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { Train, Clock, Users, Save, Database, Camera, Radio, Activity, Terminal, ShieldAlert, Cpu, Info, Zap, LayoutGrid, RotateCcw, Map as MapIcon, Share2 } from 'lucide-react';
+import { Train, Clock, Users, Save, Database, Camera, Radio, Activity, Terminal, ShieldAlert, Cpu, Info, Zap, LayoutGrid, RotateCcw, Map as MapIcon, Share2, CircleDot, Network } from 'lucide-react';
 import { useMemoFirebase } from '@/firebase/provider';
 import { cn } from '@/lib/utils';
 import { SCI_CONSTANTS } from '@/app/lib/metro-utils';
+
+const RED_LINE_STATIONS = [
+  "Həzi Aslanov", "Əhmədli", "Xalqlar Dostluğu", "Neftçilər", "Qara Qarayev", 
+  "Koroğlu", "Ulduz", "Nəriman Nərimanov", "Gənclik", "28 May", "Sahil", "İçərişəhər"
+];
+
+const GREEN_LINE_STATIONS = [
+  "Dərnəgül", "Azadlıq Prospekti", "Nəsimi", "Memar Əcəmi", "20 Yanvar", 
+  "İnşaatçılar", "Elmlər Akademiyası", "Nizami", "28 May"
+];
+
+const OTHER_STATIONS = ["Cəfər Cabbarlı", "Xətai", "Bakmil"];
 
 export function AdminPanel() {
   const db = useFirestore();
@@ -123,85 +135,81 @@ export function AdminPanel() {
         </Button>
       </div>
 
-      {/* Network Topology Section (SVG Map) */}
+      {/* Digital Network Topology (Replaced SVG with CSS Grid/Flex) */}
       <Card className="border-none shadow-2xl bg-white overflow-hidden rounded-[2.5rem] border-2 border-primary/5">
         <CardHeader className="bg-slate-950 text-white pb-4">
           <div className="flex items-center gap-3">
              <div className="p-2 bg-primary text-white rounded-xl">
-               <MapIcon className="w-5 h-5" />
+               <Network className="w-5 h-5" />
              </div>
              <div>
-               <CardTitle className="text-xl font-headline font-black tracking-tight uppercase italic">Network.Topology</CardTitle>
-               <CardDescription className="text-[10px] font-black text-primary uppercase tracking-widest">Baku Metro Infrastructure Map</CardDescription>
+               <CardTitle className="text-xl font-headline font-black tracking-tight uppercase italic">Network.Status_Board</CardTitle>
+               <CardDescription className="text-[10px] font-black text-primary uppercase tracking-widest">Baku Metro Live Topology</CardDescription>
              </div>
           </div>
         </CardHeader>
-        <CardContent className="p-8 bg-slate-900 overflow-x-auto">
-          <div className="min-w-[600px] h-[400px] relative">
-            <svg viewBox="0 0 800 500" className="w-full h-full">
-              {/* Lines Background */}
-              {/* Red Line Path */}
-              <path d="M 750 400 L 400 250 L 100 250 L 50 350" fill="none" stroke="#ef4444" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" className="opacity-80" />
-              {/* Green Line Path */}
-              <path d="M 400 50 L 400 250 L 750 400" fill="none" stroke="#22c55e" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" className="opacity-80" />
-              <path d="M 400 250 L 100 50" fill="none" stroke="#22c55e" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" className="opacity-80" />
-              
-              {/* Shared Track Highlight */}
-              <path d="M 750 400 L 400 250" fill="none" stroke="white" strokeWidth="4" strokeDasharray="10 10" className="opacity-20 animate-pulse" />
+        <CardContent className="p-6 bg-slate-900">
+          <div className="space-y-10">
+            {/* Red Line Visualizer */}
+            <div className="space-y-4">
+              <div className="flex items-center gap-3 px-2">
+                <div className="w-3 h-3 rounded-full bg-red-500 shadow-[0_0_10px_rgba(239,68,68,0.8)]" />
+                <span className="text-[10px] font-black text-red-500 uppercase tracking-widest">Qırmızı Xətt (Red Line)</span>
+              </div>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                {RED_LINE_STATIONS.map((station, idx) => (
+                  <div key={idx} className={cn(
+                    "p-3 rounded-xl border border-white/5 bg-white/5 flex items-center gap-3 relative transition-all hover:bg-white/10 group",
+                    station === "28 May" && "ring-2 ring-primary bg-primary/10 border-primary/20"
+                  )}>
+                    <div className={cn("w-1.5 h-1.5 rounded-full", station === "28 May" ? "bg-primary animate-pulse" : "bg-red-500")} />
+                    <span className={cn(
+                      "text-[10px] font-bold uppercase tracking-tight",
+                      station === "28 May" ? "text-white" : "text-white/60"
+                    )}>{station}</span>
+                    {idx < RED_LINE_STATIONS.length - 1 && (
+                      <div className="absolute -right-1.5 top-1/2 -translate-y-1/2 w-3 h-[1px] bg-red-500/20 hidden md:block" />
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
 
-              {/* Station Nodes */}
-              {/* Hazi Aslanov Area */}
-              <g transform="translate(750, 400)">
-                <circle r="8" fill="white" stroke="#ef4444" strokeWidth="3" />
-                <text x="10" y="20" fill="white" fontSize="10" className="font-bold">H. Aslanov</text>
-              </g>
+            {/* Green Line Visualizer */}
+            <div className="space-y-4">
+              <div className="flex items-center gap-3 px-2">
+                <div className="w-3 h-3 rounded-full bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.8)]" />
+                <span className="text-[10px] font-black text-emerald-500 uppercase tracking-widest">Yaşıl Xətt (Green Line)</span>
+              </div>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                {GREEN_LINE_STATIONS.map((station, idx) => (
+                  <div key={idx} className={cn(
+                    "p-3 rounded-xl border border-white/5 bg-white/5 flex items-center gap-3 relative transition-all hover:bg-white/10",
+                    station === "28 May" && "ring-2 ring-primary bg-primary/10 border-primary/20"
+                  )}>
+                    <div className={cn("w-1.5 h-1.5 rounded-full", station === "28 May" ? "bg-primary animate-pulse" : "bg-emerald-500")} />
+                    <span className={cn(
+                      "text-[10px] font-bold uppercase tracking-tight",
+                      station === "28 May" ? "text-white" : "text-white/60"
+                    )}>{station}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
 
-              {/* Koroglu Area */}
-              <g transform="translate(600, 335)">
-                <circle r="6" fill="white" />
-                <text x="10" y="20" fill="white" fontSize="9" opacity="0.6">Koroğlu</text>
-              </g>
-
-              {/* 28 May - THE HUB */}
-              <g transform="translate(400, 250)">
-                <circle r="12" fill="#3b82f6" className="animate-pulse" />
-                <circle r="6" fill="white" />
-                <text x="-45" y="-15" fill="white" fontSize="14" className="font-black italic">28 MAY</text>
-              </g>
-
-              {/* Icherisheher Path */}
-              <g transform="translate(50, 350)">
-                <circle r="8" fill="#ef4444" />
-                <text x="-10" y="20" fill="#ef4444" fontSize="10" className="font-black">İÇƏRİŞƏHƏR</text>
-              </g>
-
-              {/* Dernagul Path */}
-              <g transform="translate(100, 50)">
-                <circle r="8" fill="#22c55e" />
-                <text x="-10" y="-10" fill="#22c55e" fontSize="10" className="font-black">DƏRNƏGÜL</text>
-              </g>
-
-              {/* Elmler Path */}
-              <g transform="translate(400, 50)">
-                <circle r="8" fill="#22c55e" />
-                <text x="15" y="0" fill="#22c55e" fontSize="10" className="font-black">ELMLƏR AK.</text>
-              </g>
-
-              {/* Indicators */}
-              <rect x="20" y="20" width="150" height="60" rx="10" fill="black" fillOpacity="0.5" stroke="white" strokeOpacity="0.1" />
-              <g transform="translate(35, 40)">
-                <circle r="4" fill="#ef4444" />
-                <text x="10" y="4" fill="white" fontSize="8" className="font-black">QIRMIZI XƏTT</text>
-              </g>
-              <g transform="translate(35, 60)">
-                <circle r="4" fill="#22c55e" />
-                <text x="10" y="4" fill="white" fontSize="8" className="font-black">YAŞIL XƏTT</text>
-              </g>
-            </svg>
+            {/* Hub Info */}
+            <div className="bg-primary/5 border border-primary/10 rounded-2xl p-4 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <Info className="w-4 h-4 text-primary" />
+                <p className="text-[10px] text-white/40 font-bold uppercase tracking-widest">28 May stansiyası bütün xətlərin kəsişmə mərkəzidir.</p>
+              </div>
+              <div className="flex gap-2">
+                {OTHER_STATIONS.map(s => (
+                  <span key={s} className="px-2 py-1 rounded bg-white/5 text-[8px] font-black text-white/30 uppercase border border-white/5">{s}</span>
+                ))}
+              </div>
+            </div>
           </div>
-          <p className="text-[10px] text-slate-500 font-black uppercase text-center mt-4 tracking-widest italic opacity-50">
-            Digital infrastructure layout provided by MetroPulse AI Engine
-          </p>
         </CardContent>
       </Card>
 
