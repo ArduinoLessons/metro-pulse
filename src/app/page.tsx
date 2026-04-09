@@ -1,74 +1,93 @@
-
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { AppShell } from '@/components/metro/AppShell';
 import { RoutePlanner } from '@/components/metro/RoutePlanner';
 import { LiveGuidance } from '@/components/metro/LiveGuidance';
 import { OfflineCard } from '@/components/metro/OfflineCard';
 import { GamificationHub } from '@/components/metro/GamificationHub';
+import { AuthScreen } from '@/components/auth/AuthScreen';
 import { realtimeCrowdGuidance, type RealtimeCrowdGuidanceOutput } from '@/ai/flows/realtime-crowd-guidance-flow';
 import { offlineCongestionPrediction, type OfflineCongestionPredictionOutput } from '@/ai/flows/offline-congestion-prediction-flow';
 import { optimizedAlternativeRouteSuggestion, type OptimizedAlternativeRouteSuggestionOutput } from '@/ai/flows/optimized-alternative-route-suggestion-flow';
 import type { PriorityLevel } from '@/app/lib/metro-data';
+import { calculateSCI, getComfortLevel } from '@/app/lib/metro-utils';
 import { Card, CardContent } from '@/components/ui/card';
-import { MapPin, ArrowRight, Share2, Info, Sparkles, Navigation } from 'lucide-react';
+import { MapPin, ArrowRight, Share2, Info, Sparkles, Navigation, LogOut } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { useUser, useFirestore, useMemoFirebase, useDoc, useAuth } from '@/firebase';
+import { doc, setServerTimestamp } from 'firebase/firestore';
+import { updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { FirebaseClientProvider } from '@/firebase/client-provider';
 
-export default function MetroPulseHome() {
+function MetroPulseApp() {
   const { toast } = useToast();
+  const { user, isUserLoading } = useUser();
+  const db = useFirestore();
+  const auth = useAuth();
+  
   const [activeTab, setActiveTab] = useState<'map' | 'plan' | 'rewards' | 'offline'>('plan');
-  const [points, setPoints] = useState(240);
-  const [streak, setStreak] = useState(5);
   const [loading, setLoading] = useState(false);
 
   // State for guidance data
   const [guidance, setGuidance] = useState<RealtimeCrowdGuidanceOutput | null>(null);
   const [alternatives, setAlternatives] = useState<OptimizedAlternativeRouteSuggestionOutput | null>(null);
   const [offlinePred, setOfflinePred] = useState<OfflineCongestionPredictionOutput | null>(null);
+  const [sciScore, setSciScore] = useState<number | null>(null);
 
   // User input state
   const [route, setRoute] = useState<{from: string, to: string, priority: PriorityLevel} | null>(null);
+
+  // User Profile from Firestore
+  const userDocRef = useMemoFirebase(() => user ? doc(db, 'users', user.uid) : null, [db, user]);
+  const { data: userProfile } = useDoc(userDocRef);
 
   const handlePlanRoute = async (from: string, to: string, priority: PriorityLevel) => {
     setLoading(true);
     setRoute({ from, to, priority });
 
     try {
-      // 1. Get Live Guidance
-      const guidanceResult = await realtimeCrowdGuidance({
-        currentStation: from,
-        destinationStation: to,
-        currentTrainCrowding: "Moderately crowded, 70% capacity",
-        currentWagonCrowding: "Wagon 1: Full, Wagon 2: Moderate, Wagon 3: Near Empty, Wagon 4: Moderate, Wagon 5: Empty",
-        priorityLevel: priority,
-        timeOfDay: new Date().getHours() < 10 || new Date().getHours() > 16 ? "Peak Hour" : "Mid-morning"
-      });
+      // SCI Hesablanması (Simulyasiya edilmiş datalarla)
+      const mockActiveUsers = Math.floor(Math.random() * 20) + 5;
+      const mockWaitTime = Math.floor(Math.random() * 8) + 1;
+      const mockOverlap = (from === '28 May' || to === '28 May') ? 8 : 2;
+      
+      const score = calculateSCI(mockActiveUsers, mockWaitTime, mockOverlap);
+      setSciScore(score);
+
+      // AI Flows
+      const [guidanceResult, alternativeResult, offlineResult] = await Promise.all([
+        realtimeCrowdGuidance({
+          currentStation: from,
+          destinationStation: to,
+          currentTrainCrowding: score > 60 ? "Çox sıx, 85% doluluq" : "Normal, 50% doluluq",
+          currentWagonCrowding: "Vaqon 1: Tam dolu, Vaqon 2: Orta, Vaqon 3: Boş",
+          priorityLevel: priority,
+          timeOfDay: "Pik saat"
+        }),
+        optimizedAlternativeRouteSuggestion({
+          startStation: from,
+          destinationStation: to,
+          currentRouteCongestion: score > 70 ? "Yüksək sıxlıq" : "Normal hərəkət",
+          priorityLevel: priority
+        }),
+        offlineCongestionPrediction({
+          startStation: from,
+          destinationStation: to,
+          currentTime: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          currentDay: "Bazar ertəsi"
+        })
+      ]);
+
       setGuidance(guidanceResult);
-
-      // 2. Get Alternatives if needed
-      const alternativeResult = await optimizedAlternativeRouteSuggestion({
-        startStation: from,
-        destinationStation: to,
-        currentRouteCongestion: "High traffic detected on primary red line",
-        priorityLevel: priority
-      });
       setAlternatives(alternativeResult);
-
-      // 3. Get offline prediction to cache for tunnel/underground use
-      const offlineResult = await offlineCongestionPrediction({
-        startStation: from,
-        destinationStation: to,
-        currentTime: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        currentDay: "Monday"
-      });
       setOfflinePred(offlineResult);
 
       setActiveTab('map');
     } catch (error) {
       toast({
-        title: "Limited Connectivity",
-        description: "Checking cached local patterns instead.",
+        title: "Bağlantı xətası",
+        description: "Keşlənmiş məlumatlar göstərilir.",
         variant: "destructive"
       });
       if (offlinePred) setActiveTab('offline');
@@ -78,16 +97,50 @@ export default function MetroPulseHome() {
   };
 
   const handleFollowRecommendation = () => {
-    setPoints(prev => prev + 50);
-    toast({
-      title: "Impact Recorded!",
-      description: "You've helped reduce boarding congestion by +50 points.",
-    });
+    if (user && userDocRef) {
+      const newPoints = (userProfile?.currentPoints || 0) + 50;
+      updateDocumentNonBlocking(userDocRef, {
+        currentPoints: newPoints,
+        lastRecommendationAdherenceDate: new Date().toISOString(),
+        lastUpdated: new Date().toISOString()
+      });
+      
+      toast({
+        title: "Təsir qeydə alındı!",
+        description: "Sıxlığı azaltdığınız üçün +50 xal qazandınız.",
+      });
+    }
   };
 
+  if (isUserLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50">
+        <div className="flex flex-col items-center gap-4">
+          <div className="w-12 h-12 border-4 border-primary/20 border-t-primary rounded-full animate-spin" />
+          <p className="text-sm font-bold text-slate-400 uppercase tracking-widest">Yüklənir...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <AuthScreen />;
+  }
+
+  const comfort = sciScore !== null ? getComfortLevel(sciScore) : null;
+
   return (
-    <AppShell activeTab={activeTab} setActiveTab={setActiveTab} points={points}>
+    <AppShell activeTab={activeTab} setActiveTab={setActiveTab} points={userProfile?.currentPoints || 0}>
       <div className="pb-10">
+        <div className="flex justify-end mb-4">
+          <button 
+            onClick={() => auth.signOut()}
+            className="flex items-center gap-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest hover:text-red-500 transition-colors"
+          >
+            <LogOut className="w-3 h-3" /> Çıxış
+          </button>
+        </div>
+
         {activeTab === 'plan' && (
           <RoutePlanner onPlan={handlePlanRoute} isLoading={loading} />
         )}
@@ -106,9 +159,13 @@ export default function MetroPulseHome() {
                     <span className="font-headline font-bold text-slate-800 text-sm truncate">{route.to}</span>
                   </div>
                   <div className="flex items-center gap-1.5 mt-0.5">
-                    <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">{route.priority} Priority</span>
+                    <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">{route.priority === 'urgent' ? 'Təcili' : route.priority === 'normal' ? 'Normal' : 'Rahat'}</span>
                     <div className="w-1 h-1 rounded-full bg-slate-200" />
-                    <span className="text-[9px] font-bold text-emerald-500 uppercase tracking-widest">Live Guidance Active</span>
+                    {comfort && (
+                      <span className={`text-[9px] font-bold uppercase tracking-widest ${comfort.color}`}>
+                        {comfort.label} ({Math.round(sciScore!)}%)
+                      </span>
+                    )}
                   </div>
                 </div>
                 <button className="p-2 hover:bg-slate-50 rounded-full transition-colors">
@@ -126,14 +183,14 @@ export default function MetroPulseHome() {
                     <Info className="w-8 h-8 text-slate-300" />
                   </div>
                   <div className="space-y-2">
-                    <h3 className="font-headline font-bold text-slate-600 text-lg">No Journey Found</h3>
-                    <p className="text-sm text-slate-400 leading-relaxed">Planning a route helps MetroPulse distribute passenger load across the network.</p>
+                    <h3 className="font-headline font-bold text-slate-600 text-lg">Marşrut tapılmadı</h3>
+                    <p className="text-sm text-slate-400 leading-relaxed">Səfərinizi planlayaraq şəbəkə yükünün paylanmasına kömək edin.</p>
                   </div>
                   <button 
                     onClick={() => setActiveTab('plan')}
                     className="bg-primary text-white px-6 py-2 rounded-xl text-xs font-bold shadow-lg shadow-primary/20 transition-transform active:scale-95"
                   >
-                    Set Route
+                    Marşrut Qur
                   </button>
                 </CardContent>
               </Card>
@@ -143,7 +200,7 @@ export default function MetroPulseHome() {
               <div className="space-y-4 pt-2">
                 <div className="flex items-center gap-2 px-1">
                   <Sparkles className="w-4 h-4 text-primary" />
-                  <h3 className="font-headline font-bold text-slate-700">Alternative Options</h3>
+                  <h3 className="font-headline font-bold text-slate-700">Alternativ Seçimlər</h3>
                 </div>
                 <div className="space-y-3">
                   {alternatives.suggestions.map((s, idx) => (
@@ -155,14 +212,14 @@ export default function MetroPulseHome() {
                         <div className="flex-1 space-y-1.5">
                           <div className="flex items-center justify-between">
                             <span className="text-[9px] font-bold text-primary uppercase tracking-[0.2em]">
-                              {s.type === 'route' ? 'Smart Route' : 'Better Time'}
+                              {s.type === 'route' ? 'Ağıllı Yol' : 'Daha Yaxşı Vaxt'}
                             </span>
                             <span className="text-[10px] font-bold text-emerald-600 px-2 py-0.5 bg-emerald-50 rounded-full border border-emerald-100">
                               {s.timeImpact}
                             </span>
                           </div>
                           <p className="text-sm font-bold text-slate-800 leading-snug">
-                            {s.type === 'route' ? (s as any).description : `Optimal Departure: ${(s as any).suggestedTime}`}
+                            {s.type === 'route' ? (s as any).description : `Optimal çıxış: ${(s as any).suggestedTime}`}
                           </p>
                           <p className="text-[11px] text-slate-500 leading-relaxed line-clamp-2">
                             {s.congestionImpact}
@@ -178,7 +235,7 @@ export default function MetroPulseHome() {
         )}
 
         {activeTab === 'rewards' && (
-          <GamificationHub points={points} streak={streak} />
+          <GamificationHub points={userProfile?.currentPoints || 0} streak={userProfile?.currentStreak || 0} />
         )}
 
         {activeTab === 'offline' && (
@@ -191,8 +248,8 @@ export default function MetroPulseHome() {
                   <Info className="w-12 h-12 text-slate-300" />
                 </div>
                 <div className="space-y-2">
-                  <h3 className="font-headline font-bold text-slate-600">No Pattern Cached</h3>
-                  <p className="text-slate-400 text-sm max-w-[240px] mx-auto leading-relaxed">Plan at least one journey while online to cache local station patterns.</p>
+                  <h3 className="font-headline font-bold text-slate-600">Məlumat Keşlənməyib</h3>
+                  <p className="text-slate-400 text-sm max-w-[240px] mx-auto leading-relaxed">Oflayn rejim üçün onlayn ikən ən azı bir marşrut qurun.</p>
                 </div>
               </div>
             )}
@@ -200,5 +257,13 @@ export default function MetroPulseHome() {
         )}
       </div>
     </AppShell>
+  );
+}
+
+export default function MetroPulseHome() {
+  return (
+    <FirebaseClientProvider>
+      <MetroPulseApp />
+    </FirebaseClientProvider>
   );
 }
