@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { Train, Clock, Users, Save, Database, Camera, Radio, Activity, Terminal, ShieldAlert, Cpu, Info, Zap, LayoutGrid, RotateCcw, Map as MapIcon, Share2, CircleDot, Network } from 'lucide-react';
+import { Database, Save, Terminal, RotateCcw, Network, Cpu, Info, Zap, LayoutGrid, Activity, Camera, Radio } from 'lucide-react';
 import { useMemoFirebase } from '@/firebase/provider';
 import { cn } from '@/lib/utils';
 import { SCI_CONSTANTS } from '@/app/lib/metro-utils';
@@ -24,8 +24,6 @@ const GREEN_LINE_STATIONS = [
   "Dərnəgül", "Azadlıq Prospekti", "Nəsimi", "Memar Əcəmi", "20 Yanvar", 
   "İnşaatçılar", "Elmlər Akademiyası", "Nizami", "28 May"
 ];
-
-const OTHER_STATIONS = ["Cəfər Cabbarlı", "Xətai", "Bakmil"];
 
 export function AdminPanel() {
   const db = useFirestore();
@@ -135,78 +133,78 @@ export function AdminPanel() {
         </Button>
       </div>
 
-      {/* Digital Network Topology (Replaced SVG with CSS Grid/Flex) */}
-      <Card className="border-none shadow-2xl bg-white overflow-hidden rounded-[2.5rem] border-2 border-primary/5">
-        <CardHeader className="bg-slate-950 text-white pb-4">
+      {/* Schematic Metro Map */}
+      <Card className="border-none shadow-2xl bg-slate-950 text-white overflow-hidden rounded-[2.5rem]">
+        <CardHeader className="bg-white/5 border-b border-white/5 pb-4">
           <div className="flex items-center gap-3">
              <div className="p-2 bg-primary text-white rounded-xl">
                <Network className="w-5 h-5" />
              </div>
              <div>
-               <CardTitle className="text-xl font-headline font-black tracking-tight uppercase italic">Network.Status_Board</CardTitle>
-               <CardDescription className="text-[10px] font-black text-primary uppercase tracking-widest">Baku Metro Live Topology</CardDescription>
+               <CardTitle className="text-xl font-headline font-black tracking-tight uppercase italic">Network.Status_Map</CardTitle>
+               <CardDescription className="text-[10px] font-black text-primary uppercase tracking-widest">Baku Metro Schematic Layout</CardDescription>
              </div>
           </div>
         </CardHeader>
-        <CardContent className="p-6 bg-slate-900">
-          <div className="space-y-10">
-            {/* Red Line Visualizer */}
-            <div className="space-y-4">
-              <div className="flex items-center gap-3 px-2">
-                <div className="w-3 h-3 rounded-full bg-red-500 shadow-[0_0_10px_rgba(239,68,68,0.8)]" />
-                <span className="text-[10px] font-black text-red-500 uppercase tracking-widest">Qırmızı Xətt (Red Line)</span>
-              </div>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <CardContent className="p-8">
+          <div className="space-y-12">
+            
+            {/* Red Line Layout */}
+            <div className="relative pt-6">
+              <div className="absolute top-[38px] left-0 right-0 h-1 bg-red-600 rounded-full" />
+              <div className="flex justify-between items-center relative z-10">
                 {RED_LINE_STATIONS.map((station, idx) => (
-                  <div key={idx} className={cn(
-                    "p-3 rounded-xl border border-white/5 bg-white/5 flex items-center gap-3 relative transition-all hover:bg-white/10 group",
-                    station === "28 May" && "ring-2 ring-primary bg-primary/10 border-primary/20"
-                  )}>
-                    <div className={cn("w-1.5 h-1.5 rounded-full", station === "28 May" ? "bg-primary animate-pulse" : "bg-red-500")} />
+                  <div key={idx} className="flex flex-col items-center gap-4 group cursor-pointer">
+                    <div className={cn(
+                      "w-4 h-4 rounded-full border-4 border-slate-950 transition-all group-hover:scale-125",
+                      station === "28 May" ? "bg-white ring-4 ring-primary animate-pulse" : "bg-red-600"
+                    )} />
                     <span className={cn(
-                      "text-[10px] font-bold uppercase tracking-tight",
-                      station === "28 May" ? "text-white" : "text-white/60"
-                    )}>{station}</span>
-                    {idx < RED_LINE_STATIONS.length - 1 && (
-                      <div className="absolute -right-1.5 top-1/2 -translate-y-1/2 w-3 h-[1px] bg-red-500/20 hidden md:block" />
-                    )}
+                      "text-[8px] font-black uppercase tracking-tighter whitespace-nowrap rotate-45 origin-left mt-2",
+                      station === "28 May" ? "text-primary" : "text-white/40 group-hover:text-white"
+                    )}>
+                      {station}
+                    </span>
                   </div>
                 ))}
               </div>
             </div>
 
-            {/* Green Line Visualizer */}
-            <div className="space-y-4">
-              <div className="flex items-center gap-3 px-2">
-                <div className="w-3 h-3 rounded-full bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.8)]" />
-                <span className="text-[10px] font-black text-emerald-500 uppercase tracking-widest">Yaşıl Xətt (Green Line)</span>
-              </div>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            {/* Green Line Layout */}
+            <div className="relative pt-6">
+              <div className="absolute top-[38px] left-0 right-0 h-1 bg-emerald-600 rounded-full" />
+              <div className="flex justify-between items-center relative z-10">
                 {GREEN_LINE_STATIONS.map((station, idx) => (
-                  <div key={idx} className={cn(
-                    "p-3 rounded-xl border border-white/5 bg-white/5 flex items-center gap-3 relative transition-all hover:bg-white/10",
-                    station === "28 May" && "ring-2 ring-primary bg-primary/10 border-primary/20"
-                  )}>
-                    <div className={cn("w-1.5 h-1.5 rounded-full", station === "28 May" ? "bg-primary animate-pulse" : "bg-emerald-500")} />
+                  <div key={idx} className="flex flex-col items-center gap-4 group cursor-pointer">
+                    <div className={cn(
+                      "w-4 h-4 rounded-full border-4 border-slate-950 transition-all group-hover:scale-125",
+                      station === "28 May" ? "bg-white ring-4 ring-primary animate-pulse" : "bg-emerald-600"
+                    )} />
                     <span className={cn(
-                      "text-[10px] font-bold uppercase tracking-tight",
-                      station === "28 May" ? "text-white" : "text-white/60"
-                    )}>{station}</span>
+                      "text-[8px] font-black uppercase tracking-tighter whitespace-nowrap rotate-45 origin-left mt-2",
+                      station === "28 May" ? "text-primary" : "text-white/40 group-hover:text-white"
+                    )}>
+                      {station}
+                    </span>
                   </div>
                 ))}
               </div>
             </div>
 
-            {/* Hub Info */}
-            <div className="bg-primary/5 border border-primary/10 rounded-2xl p-4 flex items-center justify-between">
+            <div className="bg-white/5 p-4 rounded-2xl flex items-center justify-between border border-white/5">
               <div className="flex items-center gap-3">
                 <Info className="w-4 h-4 text-primary" />
-                <p className="text-[10px] text-white/40 font-bold uppercase tracking-widest">28 May stansiyası bütün xətlərin kəsişmə mərkəzidir.</p>
+                <p className="text-[10px] text-white/40 font-bold uppercase tracking-widest italic">28 May qovşağı hər iki xəttin mərkəzi birləşmə nöqtəsidir.</p>
               </div>
-              <div className="flex gap-2">
-                {OTHER_STATIONS.map(s => (
-                  <span key={s} className="px-2 py-1 rounded bg-white/5 text-[8px] font-black text-white/30 uppercase border border-white/5">{s}</span>
-                ))}
+              <div className="flex gap-4">
+                <div className="flex items-center gap-2">
+                  <div className="w-2 h-2 rounded-full bg-red-600" />
+                  <span className="text-[9px] font-black text-white/30 uppercase">Red Line</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="w-2 h-2 rounded-full bg-emerald-600" />
+                  <span className="text-[9px] font-black text-white/30 uppercase">Green Line</span>
+                </div>
               </div>
             </div>
           </div>
@@ -238,17 +236,17 @@ export function AdminPanel() {
 
           <div className="grid grid-cols-1 gap-4">
             <div className="flex items-start gap-4 p-4 rounded-2xl bg-slate-50 border border-slate-100">
-               <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0 text-primary font-black">U</div>
+               <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0 text-primary font-black text-xs">U</div>
                <div>
                   <p className="text-xs font-black text-slate-800 uppercase tracking-tight">Aktiv İstifadəçi (U_active)</p>
-                  <p className="text-[11px] text-slate-500 font-medium">Hal-hazırda həmin marşrutda olan və tətbiqi istifadə edən sərnişinlərin çəkisi ({SCI_CONSTANTS.ALPHA}).</p>
+                  <p className="text-[11px] text-slate-500 font-medium italic">Sistemdə olan aktiv sərnişinlərin çəkisi.</p>
                </div>
             </div>
             <div className="flex items-start gap-4 p-4 rounded-2xl bg-slate-50 border border-slate-100">
-               <div className="w-8 h-8 rounded-full bg-orange-500/10 flex items-center justify-center shrink-0 text-orange-500 font-black">T</div>
+               <div className="w-8 h-8 rounded-full bg-orange-500/10 flex items-center justify-center shrink-0 text-orange-500 font-black text-xs">T</div>
                <div>
                   <p className="text-xs font-black text-slate-800 uppercase tracking-tight">Gözləmə Zamanı (T_wait)</p>
-                  <p className="text-[11px] text-slate-500 font-medium">Bakıda iş vaxtı (06:00-00:00) interval 2-3 dəqiqədir.</p>
+                  <p className="text-[11px] text-slate-500 font-medium italic">Baku Metro intervalı: 2-3 dəqiqə.</p>
                </div>
             </div>
           </div>
@@ -273,15 +271,14 @@ export function AdminPanel() {
               </div>
             </div>
           </div>
-          
           <div className="grid grid-cols-2 gap-4">
             <div className="bg-white/5 backdrop-blur-md rounded-2xl p-4 border border-white/10">
-               <span className="text-[9px] font-black text-white/40 uppercase block mb-1">Incoming Packets</span>
-               <p className="text-xl font-mono font-bold">128 kbps</p>
+               <span className="text-[9px] font-black text-white/40 uppercase block mb-1">Status</span>
+               <p className="text-xl font-mono font-bold text-accent">ONLINE</p>
             </div>
             <div className="bg-white/5 backdrop-blur-md rounded-2xl p-4 border border-white/10">
-               <span className="text-[9px] font-black text-white/40 uppercase block mb-1">AI Inference Delay</span>
-               <p className="text-xl font-mono font-bold text-accent">12ms</p>
+               <span className="text-[9px] font-black text-white/40 uppercase block mb-1">Latency</span>
+               <p className="text-xl font-mono font-bold">12ms</p>
             </div>
           </div>
         </CardContent>
@@ -318,11 +315,9 @@ export function AdminPanel() {
                 value={interval} 
                 onChange={(e) => setInterval(e.target.value)}
                 className="bg-slate-50 border-none h-14 rounded-2xl font-bold text-slate-800" 
-                placeholder="08:00-09:00"
               />
             </div>
           </div>
-
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-3">
               <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Frequency (min)</Label>
@@ -340,46 +335,38 @@ export function AdminPanel() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="rounded-2xl border-none shadow-2xl">
-                  <SelectItem value="low" className="font-bold text-emerald-600">Low (Empty)</SelectItem>
-                  <SelectItem value="medium" className="font-bold text-yellow-600">Medium (Normal)</SelectItem>
-                  <SelectItem value="high" className="font-bold text-orange-600">High (Crowded)</SelectItem>
-                  <SelectItem value="very high" className="font-bold text-red-600">Critical (Full)</SelectItem>
+                  <SelectItem value="low" className="font-bold">Low</SelectItem>
+                  <SelectItem value="medium" className="font-bold">Medium</SelectItem>
+                  <SelectItem value="high" className="font-bold">High</SelectItem>
+                  <SelectItem value="very high" className="font-bold">Very High</SelectItem>
                 </SelectContent>
               </Select>
             </div>
           </div>
-
-          <Button onClick={handleUpdate} className="w-full h-16 rounded-[2rem] font-black uppercase tracking-widest text-sm bg-primary hover:bg-primary/90 shadow-2xl shadow-primary/20 transition-all active:scale-95">
+          <Button onClick={handleUpdate} className="w-full h-16 rounded-[2rem] font-black uppercase tracking-widest text-sm bg-primary hover:bg-primary/90 shadow-2xl shadow-primary/20">
             <Save className="w-5 h-5 mr-3" /> Sync with Database
           </Button>
         </CardContent>
       </Card>
 
       <div className="space-y-4">
-        <h3 className="font-headline font-black text-lg text-slate-800 flex items-center gap-3 px-1 uppercase tracking-tight italic">
+        <h3 className="font-headline font-black text-lg text-slate-800 flex items-center gap-3 px-1 uppercase tracking-tight italic italic">
           <Activity className="w-5 h-5 text-primary" /> Live Log
         </h3>
         <div className="space-y-3">
           {schedules?.map(s => (
-            <Card key={s.id} className="border-none shadow-lg bg-white rounded-3xl p-5 flex items-center justify-between group hover:translate-x-1 transition-transform cursor-pointer overflow-hidden relative">
+            <Card key={s.id} className="border-none shadow-lg bg-white rounded-3xl p-5 flex items-center justify-between">
               <div className="flex items-center gap-4">
-                {s.source === "ESP32-CAM" ? (
-                  <div className="p-4 bg-accent/10 rounded-2xl shadow-inner relative overflow-hidden">
-                    <Camera className="w-6 h-6 text-accent" />
-                  </div>
-                ) : s.source === "Auto-Pattern" ? (
-                  <div className="p-4 bg-primary/10 rounded-2xl shadow-inner">
-                    <LayoutGrid className="w-6 h-6 text-primary" />
-                  </div>
-                ) : (
-                  <div className="p-4 bg-slate-100 rounded-2xl shadow-inner">
-                    <Database className="w-6 h-6 text-slate-400" />
-                  </div>
-                )}
+                <div className={cn(
+                  "p-4 rounded-2xl shadow-inner",
+                  s.source === "ESP32-CAM" ? "bg-accent/10" : "bg-primary/10"
+                )}>
+                  {s.source === "ESP32-CAM" ? <Camera className="w-6 h-6 text-accent" /> : <LayoutGrid className="w-6 h-6 text-primary" />}
+                </div>
                 <div className="space-y-0.5">
                   <p className="font-black text-lg text-slate-800 tracking-tight leading-none">{s.stationId}</p>
-                  <p className="text-[10px] text-slate-400 font-black uppercase tracking-[0.1em] flex items-center gap-2">
-                    {s.timeInterval} {s.detectedCount ? <><span className="w-1 h-1 rounded-full bg-accent" /> {s.detectedCount} OBJ DETECTED</> : <><span className="w-1 h-1 rounded-full bg-slate-300" /> {s.frequencyMinutes} MIN INTERVAL</>}
+                  <p className="text-[10px] text-slate-400 font-black uppercase tracking-[0.1em]">
+                    {s.timeInterval} • {s.source}
                   </p>
                 </div>
               </div>
@@ -387,7 +374,6 @@ export function AdminPanel() {
                 "px-4 py-2 rounded-2xl text-[10px] font-black uppercase tracking-tighter shadow-sm",
                 s.manualCongestionLevel === 'low' ? 'bg-emerald-100 text-emerald-700' :
                 s.manualCongestionLevel === 'medium' ? 'bg-yellow-100 text-yellow-700' :
-                s.manualCongestionLevel === 'high' ? 'bg-orange-100 text-orange-700' :
                 'bg-red-100 text-red-700'
               )}>
                 {s.manualCongestionLevel}
