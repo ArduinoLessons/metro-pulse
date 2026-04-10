@@ -23,3 +23,4 @@ Payload formatı:
 
 ### 3. Pitch Üçün İpucu
 Təqdimat zamanı Lego fiqurlarının sayını dəyişdikdə, tətbiqdə "Canlı Kamera" (Admin Panel -> Live Log) hissəsində sıxlıq dərəcəsinin avtomatik olaraq **Low, Medium və ya High** olaraq dəyişdiyini göstər.
+# metro-pulse
