@@ -12,8 +12,13 @@ interface AppShellProps {
 }
 
 export function AppShell({ children, activeTab, setActiveTab, points }: AppShellProps) {
+  const isAdmin = activeTab === 'admin';
+
   return (
-    <div className="flex flex-col min-h-screen max-w-md mx-auto bg-slate-50 shadow-2xl relative overflow-hidden">
+    <div className={cn(
+      "flex flex-col min-h-screen mx-auto bg-slate-50 shadow-2xl relative overflow-hidden transition-all duration-700",
+      isAdmin ? "max-w-6xl" : "max-w-md"
+    )}>
       {/* Decorative background blobs */}
       <div className="absolute top-[-10%] right-[-10%] w-64 h-64 bg-primary/5 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute bottom-[-5%] left-[-10%] w-64 h-64 bg-accent/5 rounded-full blur-3xl pointer-events-none" />
@@ -42,7 +47,10 @@ export function AppShell({ children, activeTab, setActiveTab, points }: AppShell
 
       {/* Futuristic Bottom Navigation */}
       <div className="fixed bottom-6 left-0 right-0 z-50 px-6 pointer-events-none">
-        <nav className="max-w-[calc(448px-3rem)] mx-auto bg-slate-900/90 backdrop-blur-xl border border-white/10 p-2 flex items-center justify-around rounded-[2rem] shadow-2xl pointer-events-auto">
+        <nav className={cn(
+          "mx-auto bg-slate-900/90 backdrop-blur-xl border border-white/10 p-2 flex items-center justify-around rounded-[2rem] shadow-2xl pointer-events-auto transition-all duration-700",
+          isAdmin ? "max-w-xl" : "max-w-[calc(448px-3rem)]"
+        )}>
           <NavButton 
             icon={<MapPin />} 
             label="Canlı" 
